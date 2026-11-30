@@ -38,6 +38,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   final _playerSearchController = SearchController();
   final _creatureSearchController = SearchController();
+  late final TextEditingController _encounterNameController;
 
   List<PlayerRow> _allPlayers = [];
   List<CreatureRow> _allCreatures = [];
@@ -61,6 +62,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
   void dispose() {
     _playerSearchController.dispose();
     _creatureSearchController.dispose();
+    _encounterNameController.dispose();
     super.dispose();
   }
 
@@ -81,6 +83,9 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
             encounterNotes: initialEncounter.encounterNotes,
             hasStarted: widget.isCopy ? false : initialEncounter.hasStarted,
           );
+    _encounterNameController = TextEditingController(
+      text: currentEncounter.name,
+    );
     if (initialEncounter == null) {
       _defaultNameLoad = _loadDefaultName();
     }
@@ -91,6 +96,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
     final name = database.encounters.name;
     final query = database.selectOnly(database.encounters)..addColumns([name]);
     final existingNames = (await query.get()).map((row) => row.read(name)).toSet();
+    if (!mounted) return;
     var number = 1;
     while (existingNames.contains('Encounter $number')) {
       number++;
@@ -100,6 +106,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
       currentTurnIndex: 0,
       combatants: [],
     );
+    _encounterNameController.text = currentEncounter.name;
   }
 
   Future<void> _loadData() async {
@@ -233,6 +240,14 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
         ).animate(animation),
         child: child,
       ),
+    );
+  }
+
+  Widget _navigationMenuButton() {
+    return IconButton(
+      tooltip: 'Open menu',
+      icon: const Icon(Icons.menu),
+      onPressed: _openNavigationDrawer,
     );
   }
 
@@ -753,7 +768,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return Scaffold(
-              appBar: AppBar(),
+              appBar: AppBar(leading: _navigationMenuButton()),
               body: Center(
                 child: Text('Could not load encounter names: ${snapshot.error}'),
               ),
@@ -793,6 +808,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
         appBar: AppBar(
           backgroundColor: AppColors.appBlack,
           scrolledUnderElevation: 0,
+          leading: _navigationMenuButton(),
           title: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -814,7 +830,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
               SizedBox(
                 width: 250,
                 child: TextFormField(
-                  initialValue: currentEncounter.name,
+                  controller: _encounterNameController,
                   onSaved: _saveEncounterName,
                   validator: (value) => value == null || value.trim().isEmpty
                       ? 'Enter an encounter name'
@@ -1013,13 +1029,9 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
         appBar: AppBar(
           backgroundColor: AppColors.appBlack,
           scrolledUnderElevation: 0,
-          leading: IconButton(
-            tooltip: 'Open menu',
-            icon: const Icon(Icons.menu),
-            onPressed: _openNavigationDrawer,
-          ),
+          leading: _navigationMenuButton(),
           title: TextFormField(
-            initialValue: currentEncounter.name,
+            controller: _encounterNameController,
             onSaved: _saveEncounterName,
             validator: (value) => value == null || value.trim().isEmpty
                 ? 'Enter an encounter name'

@@ -5,6 +5,7 @@ import 'package:gmdex/database/database.dart';
 import 'package:gmdex/database/database_initialize.dart';
 import 'package:gmdex/models/combat.dart';
 import 'package:gmdex/pages/combat_page.dart';
+import 'package:gmdex/pages/settings.dart';
 
 void main() {
   late AppDatabase db;
@@ -15,6 +16,108 @@ void main() {
   });
 
   tearDown(() async => db.close());
+
+  for (final (initialWidth, returnWidth) in [(600.0, 1400.0), (1400.0, 600.0)]) {
+    testWidgets('keeps edited name after Settings and layout change '
+        'from $initialWidth to $returnWidth', (tester) async {
+      tester.view.physicalSize = Size(initialWidth, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const EncounterBuildPage(),
+                ),
+              ),
+              child: const Text('Open builder'),
+            ),
+          ),
+          routes: {'/settings': (_) => const SettingsPage()},
+        ),
+      );
+      await tester.tap(find.text('Open builder'));
+      await tester.pumpAndSettle();
+      await tester.enterText(_nameField(), 'Bridge battle');
+      await tester.tap(find.byTooltip('Open menu'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.byType(SettingsPage))).pop();
+      await tester.pumpAndSettle();
+      expect(_name(tester), 'Bridge battle');
+
+      await tester.tap(find.byTooltip('Open menu'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = Size(returnWidth, 1000);
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.byType(SettingsPage))).pop();
+      await tester.pumpAndSettle();
+      expect(_name(tester), 'Bridge battle');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect((await db.select(db.encounters).getSingle()).name, 'Bridge battle');
+    }, variant: TargetPlatformVariant.desktop());
+  }
+
+  for (final width in [600.0, 1050.0, 1400.0]) {
+    testWidgets('builder navigation menu works at desktop width $width', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(width, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const EncounterBuildPage(),
+                ),
+              ),
+              child: const Text('Open builder'),
+            ),
+          ),
+          routes: {
+            '/settings': (_) =>
+                const Scaffold(body: Text('Settings destination')),
+          },
+        ),
+      );
+      await tester.tap(find.text('Open builder'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Open menu'), findsOneWidget);
+      expect(find.byType(BackButton), findsNothing);
+      await tester.enterText(_nameField(), 'Unsaved name');
+
+      await tester.tap(find.byTooltip('Open menu'));
+      await tester.pumpAndSettle();
+      expect(find.text('Return'), findsOneWidget);
+      expect(find.text('Settings'), findsOneWidget);
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('Settings destination'), findsOneWidget);
+      Navigator.of(tester.element(find.text('Settings destination'))).pop();
+      await tester.pumpAndSettle();
+      expect(_name(tester), 'Unsaved name');
+
+      await tester.tap(find.byTooltip('Open menu'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Return'));
+      await tester.pumpAndSettle();
+      expect(find.text('Open builder'), findsOneWidget);
+      expect(find.byType(EncounterBuildPage), findsNothing);
+    }, variant: TargetPlatformVariant.desktop());
+  }
 
   for (final width in [600.0, 1400.0]) {
     testWidgets('new encounters use the next available name at width $width', (

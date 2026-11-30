@@ -283,7 +283,11 @@ class _StatblockEditorForm extends State<StatblockEditorForm> {
           description: description,
           type: ActionType.action,
         );
-        _draft.actions!.add(action);
+        final actions = _draft.actions!;
+        final firstAction = actions.indexWhere(
+          (existing) => existing.type == ActionType.action,
+        );
+        actions.insert(firstAction == -1 ? actions.length : firstAction, action);
         _multiattackAction = action;
         _generatedMultiattackAction = action;
         _generatedMultiattackDescription = description;
@@ -303,6 +307,17 @@ class _StatblockEditorForm extends State<StatblockEditorForm> {
 
   void _addAction() {
     setState(() => _draft.actions!.add(CreatureActionDraft()));
+  }
+
+  void _removeAction(CreatureActionDraft action) {
+    setState(() {
+      _draft.actions!.remove(action);
+      if (identical(action, _multiattackAction)) {
+        _multiattackAction = null;
+        _generatedMultiattackAction = null;
+        _generatedMultiattackDescription = null;
+      }
+    });
   }
 
   void _submit() {
@@ -1243,24 +1258,50 @@ class _StatblockEditorForm extends State<StatblockEditorForm> {
                         ),
                       ],
                     ),
-                    ..._draft.traits!.asMap().entries.map((entry) {
-                      final index = entry.key;
-                      final trait = entry.value;
-
+                    ..._draft.traits!.map((trait) {
                       return Column(
+                        key: ObjectKey(trait),
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          StatblockEditSmallText(
-                            labelText: 'Name',
-                            startingValue: trait.name,
-                            onSaved: (value) =>
-                                _draft.traits![index].name = value,
+                          Row(
+                            children: [
+                              Expanded(
+                                child: StatblockEditSmallText(
+                                  labelText: 'Name',
+                                  startingValue: trait.name,
+                                  onSaved: (value) => trait.name = value,
+                                ),
+                              ),
+                              Padding(
+                                padding: EdgeInsetsGeometry.symmetric(
+                                  horizontal: AppSpacing.spacingSmall,
+                                  vertical: AppSpacing.spacingSmall,
+                                ),
+                                child: ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    minimumSize: Size(
+                                      buttonWidth,
+                                      buttonHeight,
+                                    ),
+                                  ),
+                                  onPressed: () => setState(
+                                    () => _draft.traits!.remove(trait),
+                                  ),
+                                  child: Text(
+                                    '-',
+                                    semanticsLabel: 'Remove trait',
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.labelMedium,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                           StatblockEditSmallText(
                             labelText: 'Description',
                             startingValue: trait.description,
-                            onSaved: (value) =>
-                                _draft.traits![index].description = value,
+                            onSaved: (value) => trait.description = value,
                             maxLines: 4,
                           ),
                           const SizedBox(height: AppSpacing.spacingMedium),
@@ -1308,6 +1349,7 @@ class _StatblockEditorForm extends State<StatblockEditorForm> {
                             SizedBox(
                               width: 50,
                               child: StatblockCheckbox(
+                                key: ValueKey(_multiattackAction != null),
                                 initialValue: _multiattackAction != null,
                                 onChanged: _setMultiattack,
                               ),
@@ -1323,27 +1365,49 @@ class _StatblockEditorForm extends State<StatblockEditorForm> {
                         ),
                       ],
                     ),
-                    ..._draft.actions!.asMap().entries.map((entry) {
-                      final index = entry.key;
-                      final action = entry.value;
-
+                    ..._draft.actions!.map((action) {
                       return Column(
                         key: ObjectKey(action),
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          StatblockEditSmallText(
-                            labelText: 'Name',
-                            startingValue: action.name,
-                            onSaved: (value) =>
-                                _draft.actions![index].name = value,
+                          Row(
+                            children: [
+                              Expanded(
+                                child: StatblockEditSmallText(
+                                  labelText: 'Name',
+                                  startingValue: action.name,
+                                  onSaved: (value) => action.name = value,
+                                ),
+                              ),
+                              Padding(
+                                padding: EdgeInsetsGeometry.symmetric(
+                                  horizontal: AppSpacing.spacingSmall,
+                                  vertical: AppSpacing.spacingSmall,
+                                ),
+                                child: ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    minimumSize: Size(
+                                      buttonWidth,
+                                      buttonHeight,
+                                    ),
+                                  ),
+                                  onPressed: () => _removeAction(action),
+                                  child: Text(
+                                    '-',
+                                    semanticsLabel: 'Remove action',
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.labelMedium,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                           DropdownMenu<ActionType>(
                             initialSelection: action.type ?? ActionType.action,
                             onSelected: (ActionType? value) {
                               if (value == null) return;
-                              setState(
-                                () => _draft.actions![index].type = value,
-                              );
+                              setState(() => action.type = value);
                             },
                             textStyle: Theme.of(context).textTheme.titleSmall,
                             dropdownMenuEntries: ActionType.values
@@ -1358,14 +1422,11 @@ class _StatblockEditorForm extends State<StatblockEditorForm> {
                           StatblockEditSmallText(
                             labelText: 'Description',
                             startingValue: action.description,
-                            controller: identical(
-                              action,
-                              _generatedMultiattackAction,
-                            )
+                            controller:
+                                identical(action, _generatedMultiattackAction)
                                 ? _multiattackDescriptionController
                                 : null,
-                            onSaved: (value) =>
-                                _draft.actions![index].description = value,
+                            onSaved: (value) => action.description = value,
                             maxLines: 4,
                           ),
                           const SizedBox(height: AppSpacing.spacingMedium),
