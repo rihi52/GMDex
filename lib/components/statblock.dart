@@ -5,10 +5,12 @@
 import 'package:flutter/material.dart';
 import 'package:gmdex/models/creature.dart';
 import 'package:gmdex/components/creature_calculations.dart';
+import 'package:gmdex/components/creature_statblock_print.dart';
 import 'package:gmdex/components/notes_drawer.dart';
 import 'package:gmdex/components/responsive_layout.dart';
 import 'package:gmdex/components/spell_reference.dart';
 import 'package:gmdex/database/database.dart';
+import 'package:gmdex/models/statblock_print_style.dart';
 import 'package:gmdex/theme/apptheme.dart';
 
 /// Displays the full stat block for [creature], if it has loaded.
@@ -19,6 +21,7 @@ class CreatureStatBlock extends StatelessWidget {
   final VoidCallback? onDeletePressed;
   final VoidCallback? onNotesPressed;
   final AppDatabase? database;
+  final bool printEnabled;
 
   const CreatureStatBlock({
     super.key,
@@ -28,6 +31,7 @@ class CreatureStatBlock extends StatelessWidget {
     this.onDeletePressed,
     this.onNotesPressed,
     this.database,
+    this.printEnabled = true,
   });
 
   Widget _spellNames(
@@ -123,6 +127,24 @@ class CreatureStatBlock extends StatelessWidget {
     );
   }
 
+  Future<void> _print(BuildContext context, Creature creature) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      await printCreatureStatblocks(
+        context,
+        [creature],
+        name: '${creature.name}.pdf',
+        style: selectedStatblockPrintStyle.value,
+        width: selectedStatblockPrintWidth.value,
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      messenger?.showSnackBar(
+        SnackBar(content: Text('Could not print statblock: $error')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final double topButtonWidth = 110;
@@ -180,7 +202,7 @@ class CreatureStatBlock extends StatelessWidget {
                   ),
                   if (onNotesPressed != null)
                     SizedBox(
-                      width: topButtonWidth,
+                      width: topButtonWidth + 16,
                       child: ElevatedButton(
                         onPressed: onNotesPressed,
                         style: ElevatedButton.styleFrom(
@@ -192,6 +214,18 @@ class CreatureStatBlock extends StatelessWidget {
                         ),
                       ),
                     ),
+                  SizedBox(
+                    width: topButtonWidth,
+                    child: ElevatedButton(
+                      onPressed: printEnabled
+                          ? () => _print(context, creature!)
+                          : null,
+                      child: Text(
+                        'Print',
+                        style: Theme.of(context).textTheme.bodyLarge,
+                      ),
+                    ),
+                  ),
                 ],
               ),
               Container(

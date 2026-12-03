@@ -33,6 +33,7 @@ class Encounters extends Table {
   IntColumn get totalXp => integer().nullable()();
   IntColumn get adjustedXp => integer().nullable()();
   BoolColumn get hasStarted => boolean().withDefault(const Constant(false))();
+  BoolColumn get isComplete => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
 }
@@ -469,7 +470,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 20;
+  int get schemaVersion => 21;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -718,6 +719,19 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from >= 3 && from < 20) {
         await m.addColumn(encounterCreatures, encounterCreatures.isAlly);
+      }
+      if (from >= 3 && from < 21) {
+        final hasColumn = await customSelect(
+          "SELECT 1 FROM pragma_table_info('encounters') "
+          "WHERE name = 'is_complete'",
+        ).get();
+        final hasTable = await customSelect(
+          "SELECT 1 FROM sqlite_master "
+          "WHERE type = 'table' AND name = 'encounters'",
+        ).get();
+        if (hasTable.isNotEmpty && hasColumn.isEmpty) {
+          await m.addColumn(encounters, encounters.isComplete);
+        }
       }
       if (to >= 19) {
         await _ensureDatabaseMetadata();

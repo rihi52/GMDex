@@ -242,13 +242,7 @@ class _BrowsePlayerWidgetState extends State<BrowsePlayerWidget> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(
-          'Delete player?',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            color: Colors.white,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        title: const Text('Delete player?'),
         content: Text(
           'Are you sure you want to delete "${player.pName}"? This cannot be undone.',
           style: Theme.of(context).textTheme.bodyLarge,
@@ -256,11 +250,17 @@ class _BrowsePlayerWidgetState extends State<BrowsePlayerWidget> {
         actions: [
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(
+              'Cancel',
+              style: Theme.of(dialogContext).textTheme.bodyLarge,
+            ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
+            child: Text(
+              'Delete',
+              style: Theme.of(dialogContext).textTheme.bodyLarge,
+            ),
           ),
         ],
       ),
@@ -315,7 +315,7 @@ class _BrowsePlayerWidgetState extends State<BrowsePlayerWidget> {
                 padding: const EdgeInsets.only(right: AppSpacing.spacingMedium),
                 itemCount: visiblePlayers.length,
                 separatorBuilder: ((context, index) =>
-                    const SizedBox(height: AppSpacing.spacingMedium)),
+                    const SizedBox(height: AppSpacing.spacingMin)),
                 itemBuilder: (context, index) {
                   final player = visiblePlayers[index];
                   return PlayerCard(

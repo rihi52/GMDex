@@ -332,6 +332,26 @@ Future<void> saveEncounterNotes(
   }
 }
 
+/// Marks an encounter completed or active again.
+Future<void> setEncounterComplete(
+  AppDatabase db,
+  int encounterId,
+  bool isComplete,
+) async {
+  final updated =
+      await (db.update(
+        db.encounters,
+      )..where((row) => row.id.equals(encounterId))).write(
+        EncountersCompanion(
+          isComplete: Value(isComplete),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+  if (updated != 1) {
+    throw StateError('Encounter $encounterId no longer exists.');
+  }
+}
+
 /// Deletes an encounter; linked participant rows are removed by cascades.
 Future<int> deleteEncounter(AppDatabase db, int encounterId) {
   return (db.delete(

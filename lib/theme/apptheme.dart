@@ -9,6 +9,7 @@ import 'package:gmdex/components/responsive_layout.dart';
 class AppColors {
   /// Brand and surface colors used throughout the dark theme.
   static const Color primary = Color.fromARGB(255, 68, 22, 148);
+  static const Color print = Color.fromARGB(255, 64, 17, 145);
   static const Color background = Color.fromARGB(255, 24, 24, 24);
   static const Color accent = Color.fromARGB(255, 101, 39, 207);
   static const Color appBlack = Colors.black;
@@ -29,10 +30,39 @@ class AppColors {
 class AppTheme {
   /// Builds the app-wide dark theme, including component defaults and fonts.
   static ThemeData dark() {
+    final titleMedium = GoogleFonts.metamorphous(
+      fontSize: 18,
+      fontWeight: FontWeight.bold,
+      color: AppColors.appBlack,
+      shadows: [
+        Shadow(
+          color: Colors.black.withValues(alpha: 0.4),
+          offset: Offset(1, 1),
+          blurRadius: 2,
+        ),
+      ],
+    );
     return ThemeData(
       brightness: Brightness.dark,
       primaryColor: AppColors.primary,
       scaffoldBackgroundColor: AppColors.background,
+
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.background,
+        barrierColor: Colors.black54,
+        titleTextStyle: titleMedium.copyWith(
+          fontSize: 20,
+          fontStyle: FontStyle.italic,
+          color: AppColors.primary,
+          shadows: const [
+            Shadow(
+              color: AppColors.appBlack,
+              offset: Offset(1, 1),
+              blurRadius: 1,
+            ),
+          ],
+        ),
+      ),
 
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.background,
@@ -47,13 +77,19 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppSpacing.cornerRadiusMedium)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppSpacing.cornerRadiusMedium),
+          ),
           // minimumSize: Size(250, 55),
           textStyle: GoogleFonts.metamorphous(
             fontSize: 20,
             fontWeight: FontWeight.w500,
           ),
         ),
+      ),
+
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(hoverColor: AppColors.background),
       ),
 
       segmentedButtonTheme: SegmentedButtonThemeData(
@@ -70,7 +106,9 @@ class AppTheme {
 
       listTileTheme: ListTileThemeData(
         dense: false,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppSpacing.cornerRadiusMedium)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppSpacing.cornerRadiusMedium),
+        ),
         selectedColor: AppColors.accent,
         selectedTileColor: AppColors.sideSelectGrey,
         titleTextStyle: GoogleFonts.metamorphous(
@@ -141,18 +179,7 @@ class AppTheme {
             ),
           ],
         ),
-        titleMedium: GoogleFonts.metamorphous(
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-          color: AppColors.appBlack,
-          shadows: [
-            Shadow(
-              color: Colors.black.withValues(alpha: 0.4),
-              offset: Offset(1, 1),
-              blurRadius: 2,
-            ),
-          ],
-        ),
+        titleMedium: titleMedium,
         titleSmall: GoogleFonts.metamorphous(
           fontSize: 14,
           fontWeight: FontWeight.bold,
@@ -178,6 +205,7 @@ class AppTheme {
 
 class AppSpacing {
   /// Reusable layout dimensions so components use consistent spacing/radii.
+  static const double spacingMin = 2;
   static const double spacingSmall = 4;
   static const double spacingMedium = 8;
   static const double spacingLarge = 16;

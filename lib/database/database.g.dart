@@ -654,6 +654,21 @@ class $EncountersTable extends Encounters
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _isCompleteMeta = const VerificationMeta(
+    'isComplete',
+  );
+  @override
+  late final GeneratedColumn<bool> isComplete = GeneratedColumn<bool>(
+    'is_complete',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_complete" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -686,6 +701,7 @@ class $EncountersTable extends Encounters
     totalXp,
     adjustedXp,
     hasStarted,
+    isComplete,
     createdAt,
     updatedAt,
   ];
@@ -738,6 +754,12 @@ class $EncountersTable extends Encounters
         hasStarted.isAcceptableOrUnknown(data['has_started']!, _hasStartedMeta),
       );
     }
+    if (data.containsKey('is_complete')) {
+      context.handle(
+        _isCompleteMeta,
+        isComplete.isAcceptableOrUnknown(data['is_complete']!, _isCompleteMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -783,6 +805,10 @@ class $EncountersTable extends Encounters
         DriftSqlType.bool,
         data['${effectivePrefix}has_started'],
       )!,
+      isComplete: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_complete'],
+      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -807,6 +833,7 @@ class EncounterRow extends DataClass implements Insertable<EncounterRow> {
   final int? totalXp;
   final int? adjustedXp;
   final bool hasStarted;
+  final bool isComplete;
   final DateTime createdAt;
   final DateTime updatedAt;
   const EncounterRow({
@@ -816,6 +843,7 @@ class EncounterRow extends DataClass implements Insertable<EncounterRow> {
     this.totalXp,
     this.adjustedXp,
     required this.hasStarted,
+    required this.isComplete,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -832,6 +860,7 @@ class EncounterRow extends DataClass implements Insertable<EncounterRow> {
       map['adjusted_xp'] = Variable<int>(adjustedXp);
     }
     map['has_started'] = Variable<bool>(hasStarted);
+    map['is_complete'] = Variable<bool>(isComplete);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
@@ -849,6 +878,7 @@ class EncounterRow extends DataClass implements Insertable<EncounterRow> {
           ? const Value.absent()
           : Value(adjustedXp),
       hasStarted: Value(hasStarted),
+      isComplete: Value(isComplete),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -866,6 +896,7 @@ class EncounterRow extends DataClass implements Insertable<EncounterRow> {
       totalXp: serializer.fromJson<int?>(json['totalXp']),
       adjustedXp: serializer.fromJson<int?>(json['adjustedXp']),
       hasStarted: serializer.fromJson<bool>(json['hasStarted']),
+      isComplete: serializer.fromJson<bool>(json['isComplete']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -880,6 +911,7 @@ class EncounterRow extends DataClass implements Insertable<EncounterRow> {
       'totalXp': serializer.toJson<int?>(totalXp),
       'adjustedXp': serializer.toJson<int?>(adjustedXp),
       'hasStarted': serializer.toJson<bool>(hasStarted),
+      'isComplete': serializer.toJson<bool>(isComplete),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -892,6 +924,7 @@ class EncounterRow extends DataClass implements Insertable<EncounterRow> {
     Value<int?> totalXp = const Value.absent(),
     Value<int?> adjustedXp = const Value.absent(),
     bool? hasStarted,
+    bool? isComplete,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) => EncounterRow(
@@ -901,6 +934,7 @@ class EncounterRow extends DataClass implements Insertable<EncounterRow> {
     totalXp: totalXp.present ? totalXp.value : this.totalXp,
     adjustedXp: adjustedXp.present ? adjustedXp.value : this.adjustedXp,
     hasStarted: hasStarted ?? this.hasStarted,
+    isComplete: isComplete ?? this.isComplete,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -916,6 +950,9 @@ class EncounterRow extends DataClass implements Insertable<EncounterRow> {
       hasStarted: data.hasStarted.present
           ? data.hasStarted.value
           : this.hasStarted,
+      isComplete: data.isComplete.present
+          ? data.isComplete.value
+          : this.isComplete,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -930,6 +967,7 @@ class EncounterRow extends DataClass implements Insertable<EncounterRow> {
           ..write('totalXp: $totalXp, ')
           ..write('adjustedXp: $adjustedXp, ')
           ..write('hasStarted: $hasStarted, ')
+          ..write('isComplete: $isComplete, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -944,6 +982,7 @@ class EncounterRow extends DataClass implements Insertable<EncounterRow> {
     totalXp,
     adjustedXp,
     hasStarted,
+    isComplete,
     createdAt,
     updatedAt,
   );
@@ -957,6 +996,7 @@ class EncounterRow extends DataClass implements Insertable<EncounterRow> {
           other.totalXp == this.totalXp &&
           other.adjustedXp == this.adjustedXp &&
           other.hasStarted == this.hasStarted &&
+          other.isComplete == this.isComplete &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -968,6 +1008,7 @@ class EncountersCompanion extends UpdateCompanion<EncounterRow> {
   final Value<int?> totalXp;
   final Value<int?> adjustedXp;
   final Value<bool> hasStarted;
+  final Value<bool> isComplete;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   const EncountersCompanion({
@@ -977,6 +1018,7 @@ class EncountersCompanion extends UpdateCompanion<EncounterRow> {
     this.totalXp = const Value.absent(),
     this.adjustedXp = const Value.absent(),
     this.hasStarted = const Value.absent(),
+    this.isComplete = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
@@ -987,6 +1029,7 @@ class EncountersCompanion extends UpdateCompanion<EncounterRow> {
     this.totalXp = const Value.absent(),
     this.adjustedXp = const Value.absent(),
     this.hasStarted = const Value.absent(),
+    this.isComplete = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
   }) : name = Value(name),
@@ -998,6 +1041,7 @@ class EncountersCompanion extends UpdateCompanion<EncounterRow> {
     Expression<int>? totalXp,
     Expression<int>? adjustedXp,
     Expression<bool>? hasStarted,
+    Expression<bool>? isComplete,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
   }) {
@@ -1008,6 +1052,7 @@ class EncountersCompanion extends UpdateCompanion<EncounterRow> {
       if (totalXp != null) 'total_xp': totalXp,
       if (adjustedXp != null) 'adjusted_xp': adjustedXp,
       if (hasStarted != null) 'has_started': hasStarted,
+      if (isComplete != null) 'is_complete': isComplete,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
@@ -1020,6 +1065,7 @@ class EncountersCompanion extends UpdateCompanion<EncounterRow> {
     Value<int?>? totalXp,
     Value<int?>? adjustedXp,
     Value<bool>? hasStarted,
+    Value<bool>? isComplete,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
   }) {
@@ -1030,6 +1076,7 @@ class EncountersCompanion extends UpdateCompanion<EncounterRow> {
       totalXp: totalXp ?? this.totalXp,
       adjustedXp: adjustedXp ?? this.adjustedXp,
       hasStarted: hasStarted ?? this.hasStarted,
+      isComplete: isComplete ?? this.isComplete,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -1056,6 +1103,9 @@ class EncountersCompanion extends UpdateCompanion<EncounterRow> {
     if (hasStarted.present) {
       map['has_started'] = Variable<bool>(hasStarted.value);
     }
+    if (isComplete.present) {
+      map['is_complete'] = Variable<bool>(isComplete.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -1074,6 +1124,7 @@ class EncountersCompanion extends UpdateCompanion<EncounterRow> {
           ..write('totalXp: $totalXp, ')
           ..write('adjustedXp: $adjustedXp, ')
           ..write('hasStarted: $hasStarted, ')
+          ..write('isComplete: $isComplete, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -11064,6 +11115,7 @@ typedef $$EncountersTableCreateCompanionBuilder =
       Value<int?> totalXp,
       Value<int?> adjustedXp,
       Value<bool> hasStarted,
+      Value<bool> isComplete,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
     });
@@ -11075,6 +11127,7 @@ typedef $$EncountersTableUpdateCompanionBuilder =
       Value<int?> totalXp,
       Value<int?> adjustedXp,
       Value<bool> hasStarted,
+      Value<bool> isComplete,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
     });
@@ -11164,6 +11217,11 @@ class $$EncountersTableFilterComposer
 
   ColumnFilters<bool> get hasStarted => $composableBuilder(
     column: $table.hasStarted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isComplete => $composableBuilder(
+    column: $table.isComplete,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -11267,6 +11325,11 @@ class $$EncountersTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get isComplete => $composableBuilder(
+    column: $table.isComplete,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -11306,6 +11369,11 @@ class $$EncountersTableAnnotationComposer
 
   GeneratedColumn<bool> get hasStarted => $composableBuilder(
     column: $table.hasStarted,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isComplete => $composableBuilder(
+    column: $table.isComplete,
     builder: (column) => column,
   );
 
@@ -11404,6 +11472,7 @@ class $$EncountersTableTableManager
                 Value<int?> totalXp = const Value.absent(),
                 Value<int?> adjustedXp = const Value.absent(),
                 Value<bool> hasStarted = const Value.absent(),
+                Value<bool> isComplete = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => EncountersCompanion(
@@ -11413,6 +11482,7 @@ class $$EncountersTableTableManager
                 totalXp: totalXp,
                 adjustedXp: adjustedXp,
                 hasStarted: hasStarted,
+                isComplete: isComplete,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
               ),
@@ -11424,6 +11494,7 @@ class $$EncountersTableTableManager
                 Value<int?> totalXp = const Value.absent(),
                 Value<int?> adjustedXp = const Value.absent(),
                 Value<bool> hasStarted = const Value.absent(),
+                Value<bool> isComplete = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => EncountersCompanion.insert(
@@ -11433,6 +11504,7 @@ class $$EncountersTableTableManager
                 totalXp: totalXp,
                 adjustedXp: adjustedXp,
                 hasStarted: hasStarted,
+                isComplete: isComplete,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
               ),

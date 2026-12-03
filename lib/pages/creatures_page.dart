@@ -8,6 +8,7 @@ import 'package:drift/drift.dart' show CustomExpression, OrderingTerm;
 import 'package:gmdex/models/creature.dart';
 import 'package:gmdex/theme/apptheme.dart';
 import 'package:gmdex/components/creature_card.dart';
+import 'package:gmdex/components/creature_statblock_print.dart';
 import 'package:gmdex/components/multi_select_filter.dart';
 import 'package:gmdex/components/statblock.dart';
 import 'package:gmdex/components/statblock_edit.dart';
@@ -19,6 +20,7 @@ import 'package:gmdex/database/creature_mapper.dart';
 import 'package:gmdex/database/creature_writer.dart';
 import 'package:gmdex/database/notes_writer.dart';
 import 'package:gmdex/database/database_initialize.dart';
+import 'package:gmdex/models/statblock_print_style.dart';
 
 /// Creature browsing, bestiary import, notes, and stat-block editing workflows.
 class CreaturesPage extends StatefulWidget {
@@ -165,6 +167,9 @@ class _BrowseCreatureWidgetState extends State<BrowseCreatureWidget> {
   List<CreatureRow> _allCreatures = [];
   int? _selectedId; // creature id, so the highlight survives filtering
   Creature? _selectedCreature;
+  bool _selectMode = false;
+  bool _printingSelection = false;
+  final Set<int> _selectedCreatureIds = {};
   String? searchTerm;
 
   Set<String> _typeFilter = {};
@@ -198,6 +203,7 @@ class _BrowseCreatureWidgetState extends State<BrowseCreatureWidget> {
     if (!mounted) return;
     setState(() {
       _allCreatures = rows;
+      _selectedCreatureIds.retainAll(rows.map((row) => row.id).toSet());
       _selectedCreature = selectedCreature;
       if (selectedCreature == null) _selectedId = null;
       _resetStaleFilters();
@@ -221,14 +227,116 @@ class _BrowseCreatureWidgetState extends State<BrowseCreatureWidget> {
     setState(() => _selectedId = row.id); // highlight right away
     final creature = await loadCreature(database, row.id);
     // Skip if the widget is gone or another creature was tapped meanwhile.
-    if (!mounted || _selectedId != row.id || creature == null) return;
+    if (!mounted || _selectMode || _selectedId != row.id || creature == null) {
+      return;
+    }
     setState(() => _selectedCreature = creature);
 
     if (!isWide) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _scaffoldKey.currentState?.openEndDrawer();
+        if (mounted && !_selectMode) {
+          _scaffoldKey.currentState?.openEndDrawer();
+        }
       });
     }
+  }
+
+  void _toggleBatchSelection(int id) {
+    setState(() {
+      if (!_selectedCreatureIds.add(id)) _selectedCreatureIds.remove(id);
+    });
+  }
+
+  Future<void> _printSelection() async {
+    if (_printingSelection || _selectedCreatureIds.isEmpty) return;
+    final ids = _allCreatures
+        .where((row) => _selectedCreatureIds.contains(row.id))
+        .map((row) => row.id)
+        .toList();
+    final style = selectedStatblockPrintStyle.value;
+    final width = selectedStatblockPrintWidth.value;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _printingSelection = true);
+    try {
+      final creatures = <Creature>[];
+      for (final id in ids) {
+        final creature = await loadCreature(database, id);
+        if (creature == null) {
+          throw StateError('A selected creature no longer exists.');
+        }
+        creatures.add(creature);
+      }
+      if (!mounted) return;
+      await printCreatureStatblocks(
+        context,
+        creatures,
+        name: creatures.length == 1
+            ? '${creatures.single.name}.pdf'
+            : 'Creature statblocks.pdf',
+        style: style,
+        width: width,
+      );
+    } catch (error) {
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Could not print statblocks: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _printingSelection = false);
+    }
+  }
+
+  Widget _selectionPanel() {
+    final rows = _allCreatures
+        .where((row) => _selectedCreatureIds.contains(row.id))
+        .toList();
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(8),
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            children: [
+              Text('${rows.length} selected'),
+              ElevatedButton(
+                onPressed: rows.isEmpty || _printingSelection
+                    ? null
+                    : _printSelection,
+                child: const Text('Print'),
+              ),
+              ElevatedButton(
+                onPressed: rows.isEmpty
+                    ? null
+                    : () => setState(_selectedCreatureIds.clear),
+                child: const Text('Clear'),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: rows.isEmpty
+              ? const Center(child: Text('Select creatures to print'))
+              : ListView.builder(
+                  itemCount: rows.length,
+                  itemBuilder: (context, index) {
+                    final row = rows[index];
+                    return Padding(padding: EdgeInsetsGeometry.symmetric( horizontal: AppSpacing.spacingMedium), child: CreatureCard(
+                      name: row.name,
+                      type: row.type ?? '',
+                      size: row.size ?? '',
+                      cr: row.challengeRating ?? '0',
+                      source: row.source,
+                      selected: true,
+                      onTap: () => _toggleBatchSelection(row.id),
+                    ),);
+                  },
+                ),
+        ),
+      ],
+    );
   }
 
   Future<void> _saveNotesSection(String notes) async {
@@ -286,13 +394,7 @@ class _BrowseCreatureWidgetState extends State<BrowseCreatureWidget> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(
-          'Delete creature?',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            color: Colors.white,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        title: const Text('Delete creature?'),
         content: Text(
           'Are you sure you want to delete "${creature.name}"? '
           'This cannot be undone.',
@@ -301,11 +403,17 @@ class _BrowseCreatureWidgetState extends State<BrowseCreatureWidget> {
         actions: [
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(
+              'Cancel',
+              style: Theme.of(dialogContext).textTheme.bodyLarge,
+            ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
+            child: Text(
+              'Delete',
+              style: Theme.of(dialogContext).textTheme.bodyLarge,
+            ),
           ),
         ],
       ),
@@ -423,7 +531,6 @@ class _BrowseCreatureWidgetState extends State<BrowseCreatureWidget> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          titleTextStyle: Theme.of(context).textTheme.labelMedium,
           title: const Text('Filters'),
           content: SizedBox(
             width: 320,
@@ -477,10 +584,7 @@ class _BrowseCreatureWidgetState extends State<BrowseCreatureWidget> {
             ),
           ),
           actions: [
-            TextButton(
-              style: TextButton.styleFrom(
-                textStyle: Theme.of(context).textTheme.labelMedium,
-              ),
+            ElevatedButton(
               onPressed: () => setLocal(() {
                 type = {};
                 size = '';
@@ -488,21 +592,24 @@ class _BrowseCreatureWidgetState extends State<BrowseCreatureWidget> {
                 crMin = '';
                 crMax = '';
               }),
-              child: const Text('Clear'),
-            ),
-            TextButton(
-              style: TextButton.styleFrom(
-                textStyle: Theme.of(context).textTheme.labelMedium,
+              child: Text(
+                'Clear',
+                style: Theme.of(context).textTheme.bodyLarge,
               ),
+            ),
+            ElevatedButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              style: TextButton.styleFrom(
-                textStyle: Theme.of(context).textTheme.labelMedium,
+              child: Text(
+                'Cancel',
+                style: Theme.of(context).textTheme.bodyLarge,
               ),
+            ),
+            ElevatedButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Apply'),
+              child: Text(
+                'Apply',
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
             ),
           ],
         ),
@@ -616,8 +723,12 @@ class _BrowseCreatureWidgetState extends State<BrowseCreatureWidget> {
                 size: row.size ?? '',
                 cr: row.challengeRating ?? '0',
                 source: row.source,
-                selected: _selectedId == row.id,
-                onTap: () => _selectCreature(row, isWide),
+                selected: _selectMode
+                    ? _selectedCreatureIds.contains(row.id)
+                    : _selectedId == row.id,
+                onTap: _selectMode
+                    ? () => _toggleBatchSelection(row.id)
+                    : () => _selectCreature(row, isWide),
               ),
             );
           },
@@ -648,6 +759,32 @@ class _BrowseCreatureWidgetState extends State<BrowseCreatureWidget> {
             scrolledUnderElevation: 0,
             automaticallyImplyLeading: false,
             actions: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Checkbox(
+                    value: _selectMode,
+                    semanticLabel: 'Select mode',
+                    onChanged: (value) {
+                      setState(() {
+                        _selectMode = value ?? false;
+                        if (!_selectMode) _selectedCreatureIds.clear();
+                      });
+                    },
+                  ),
+                  const Text('Select'),
+                ],
+              ),
+              const SizedBox(width: AppSpacing.spacingLarge),
+              if (_selectMode && !isWide)
+                IconButton(
+                  tooltip: 'Review selected creatures',
+                  onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
+                  icon: Badge(
+                    label: Text('${_selectedCreatureIds.length}'),
+                    child: const Icon(Icons.playlist_add_check),
+                  ),
+                ),
               IconButton(
                 tooltip: 'Filters',
                 onPressed: _showFilterDialog,
@@ -689,7 +826,12 @@ class _BrowseCreatureWidgetState extends State<BrowseCreatureWidget> {
               ),
             ),
           ),
-          endDrawer: _selectedCreature == null
+          endDrawer: _selectMode && !isWide
+              ? Drawer(
+                  width: min(constraints.maxWidth - 50, 500),
+                  child: SafeArea(child: _selectionPanel()),
+                )
+              : _selectMode || _selectedCreature == null
               ? null
               : isWide
               ? NotesDrawer(
@@ -731,7 +873,7 @@ class _BrowseCreatureWidgetState extends State<BrowseCreatureWidget> {
                         flex: 7,
                         child: Container(
                           alignment: Alignment.topCenter,
-                          child: statBlock,
+                          child: _selectMode ? _selectionPanel() : statBlock,
                         ),
                       ),
                     ],

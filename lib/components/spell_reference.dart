@@ -182,7 +182,10 @@ class _SpellReferenceState extends State<SpellReference> {
                 actions: [
                   ElevatedButton(
                     onPressed: () => Navigator.pop(dialogContext),
-                    child: const Text('Close'),
+                    child: Text(
+                      'Close',
+                      style: Theme.of(dialogContext).textTheme.bodyLarge,
+                    ),
                   ),
                 ],
               ),

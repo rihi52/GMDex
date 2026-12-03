@@ -43,18 +43,24 @@ class NotesDrawer extends StatelessWidget {
     required this.initialValue,
     required this.onSaved,
     this.maxWidth,
+    this.readOnly = false,
   });
 
   final String initialValue;
   final Future<void> Function(String) onSaved;
   final double? maxWidth;
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context) {
     return Drawer(
       width: maxWidth,
       child: SafeArea(
-        child: NotesEditor(initialValue: initialValue, onSaved: onSaved),
+        child: NotesEditor(
+          initialValue: initialValue,
+          onSaved: onSaved,
+          readOnly: readOnly,
+        ),
       ),
     );
   }
@@ -69,6 +75,7 @@ class NotesPageViewDrawer extends StatefulWidget {
     required this.initialValue,
     required this.onSaved,
     this.maxWidth,
+    this.readOnly = false,
   });
 
   final String detailsLabel;
@@ -76,6 +83,7 @@ class NotesPageViewDrawer extends StatefulWidget {
   final String initialValue;
   final Future<void> Function(String) onSaved;
   final double? maxWidth;
+  final bool readOnly;
 
   @override
   State<NotesPageViewDrawer> createState() => _NotesPageViewDrawerState();
@@ -141,6 +149,7 @@ class _NotesPageViewDrawerState extends State<NotesPageViewDrawer> {
                     key: ValueKey(widget.initialValue),
                     initialValue: widget.initialValue,
                     onSaved: widget.onSaved,
+                    readOnly: widget.readOnly,
                   ),
                 ],
               ),
@@ -158,10 +167,12 @@ class NotesEditor extends StatefulWidget {
     super.key,
     required this.initialValue,
     required this.onSaved,
+    this.readOnly = false,
   });
 
   final String initialValue;
   final Future<void> Function(String) onSaved;
+  final bool readOnly;
 
   @override
   State<NotesEditor> createState() => _NotesEditorState();
@@ -200,6 +211,7 @@ class _NotesEditorState extends State<NotesEditor> {
             Expanded(
               child: TextFormField(
                 initialValue: _value,
+                readOnly: widget.readOnly,
                 expands: true,
                 maxLines: null,
                 textAlignVertical: TextAlignVertical.top,
@@ -213,17 +225,19 @@ class _NotesEditorState extends State<NotesEditor> {
                 onSaved: (value) => _value = value ?? '',
               ),
             ),
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerRight,
-              child: ElevatedButton(
-                onPressed: _isSaving ? null : _save,
-                child: Text(
-                  'Save',
-                  style: Theme.of(context).textTheme.bodyLarge,
+            if (!widget.readOnly) ...[
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerRight,
+                child: ElevatedButton(
+                  onPressed: _isSaving ? null : _save,
+                  child: Text(
+                    'Save',
+                    style: Theme.of(context).textTheme.bodyLarge,
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),
