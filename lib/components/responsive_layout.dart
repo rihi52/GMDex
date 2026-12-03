@@ -12,6 +12,7 @@ class ResponsiveBreakpoints {
   static const double encounterBuilder = 1050;
   static const double compactContent = 500;
   static const double encounterRun = 1081;
+  static const double wideMonitor = 1200;
 }
 
 class ResponsiveLayout {

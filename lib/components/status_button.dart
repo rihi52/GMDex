@@ -9,6 +9,7 @@ class StatusButton extends StatefulWidget {
     this.onChanged,
     this.fillColor,
     this.height = 32,
+    this.enabled = true,
   });
 
   final bool initiallySelected;
@@ -16,6 +17,7 @@ class StatusButton extends StatefulWidget {
   final String label;
   final Color? fillColor; // background when selected
   final double height;
+  final bool enabled;
 
   @override
   State<StatusButton> createState() => _StatusButtonState();
@@ -32,10 +34,12 @@ class _StatusButtonState extends State<StatusButton> {
     return SizedBox(
       height: widget.height,
       child: FilledButton(
-        onPressed: () {
-          setState(() => _selected = !_selected);
-          widget.onChanged?.call(_selected);
-        },
+        onPressed: !widget.enabled
+            ? null
+            : () {
+                setState(() => _selected = !_selected);
+                widget.onChanged?.call(_selected);
+              },
         style: FilledButton.styleFrom(
           visualDensity: VisualDensity.compact,
           backgroundColor: _selected ? fill : Colors.transparent,
@@ -72,6 +76,7 @@ class CountFillButton extends StatefulWidget {
     this.height = 32,
     this.wrapAround = true,
     this.onChanged,
+    this.enabled = true,
   });
 
   final String label;
@@ -84,6 +89,7 @@ class CountFillButton extends StatefulWidget {
   final double height;
   final bool wrapAround;
   final ValueChanged<int>? onChanged;
+  final bool enabled;
 
   @override
   State<CountFillButton> createState() => _CountFillButtonState();
@@ -134,7 +140,7 @@ class _CountFillButtonState extends State<CountFillButton> {
           Tooltip(
             message: tooltipText,
             child: FilledButton(
-              onPressed: _handlePress,
+              onPressed: widget.enabled ? _handlePress : null,
               style: FilledButton.styleFrom(
                 visualDensity: VisualDensity.compact,
                 backgroundColor: Colors.transparent,

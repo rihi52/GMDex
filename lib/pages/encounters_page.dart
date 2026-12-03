@@ -4,6 +4,7 @@
 // refreshes its list when the builder returns.
 import 'dart:math' show min;
 
+import 'package:drift/drift.dart' show Variable;
 import 'package:flutter/material.dart';
 import 'package:gmdex/components/encounter_card.dart';
 import 'package:gmdex/components/navigation_sidebar.dart';
@@ -18,7 +19,9 @@ import 'package:gmdex/database/database_initialize.dart';
 
 /// Browsing and management entry point for saved encounters.
 class EncountersPage extends StatefulWidget {
-  const EncountersPage({super.key});
+  const EncountersPage({super.key, this.showCompleted = false});
+
+  final bool showCompleted;
 
   @override
   State<EncountersPage> createState() => _EncountersPageState();
@@ -38,19 +41,40 @@ class _EncountersPageState extends State<EncountersPage> {
   void _returnHome() =>
       Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
 
+  void _switchView(bool showCompleted) {
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder<void>(
+        pageBuilder: (_, _, _) => EncountersPage(showCompleted: showCompleted),
+        transitionDuration: Duration.zero,
+        reverseTransitionDuration: Duration.zero,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final showCompleted = widget.showCompleted;
     return ResponsiveNavigationScaffold(
       title: 'Encounters',
       addTooltip: 'Create encounter',
       onAddPressed: _openCreate,
       items: [
         NavigationSidebarItem(title: 'Home', onTap: _returnHome),
-        const NavigationSidebarItem(title: 'Browse', selected: true),
+        NavigationSidebarItem(
+          title: 'Browse',
+          selected: !showCompleted,
+          onTap: showCompleted ? () => _switchView(false) : null,
+        ),
         NavigationSidebarItem(
           title: 'Create',
           onTap: _openCreate,
-          showDividerAfter: true,
+          showDividerAfter: false,
+        ),
+        NavigationSidebarItem(
+          title: 'Completed',
+          selected: showCompleted,
+          onTap: showCompleted ? null : () => _switchView(true),
+          showDividerAfter: true
         ),
         NavigationSidebarItem(
           title: 'Players',
@@ -69,14 +93,20 @@ class _EncountersPageState extends State<EncountersPage> {
           onTap: () => Navigator.pushNamed(context, '/spells'),
         ),
       ],
-      body: BrowseEncountersWidget(key: ValueKey(_refreshVersion)),
+      body: BrowseEncountersWidget(
+        key: ValueKey('$_refreshVersion:$showCompleted'),
+        completed: showCompleted,
+      ),
     );
   }
 }
 
 /// Lists saved encounters and provides their start/edit/copy/delete actions.
 class BrowseEncountersWidget extends StatefulWidget {
-  const BrowseEncountersWidget({super.key});
+  const BrowseEncountersWidget({super.key, this.completed = false});
+
+  /// When true, lists only completed encounters; otherwise only active ones.
+  final bool completed;
 
   @override
   State<BrowseEncountersWidget> createState() => _BrowseEncountersWidgetState();
@@ -114,13 +144,34 @@ class _BrowseEncountersWidgetState extends State<BrowseEncountersWidget> {
               e.id,
               e.name,
               e.notes,
-              (SELECT COUNT(*) FROM encounter_players ep
+              (SELECT COALESCE(SUM(ep.quantity), 0) FROM encounter_players ep
                 WHERE ep.encounter_id = e.id) AS player_count,
               (SELECT COUNT(*) FROM encounter_creatures ec
-                WHERE ec.encounter_id = e.id) AS creature_count
+                WHERE ec.encounter_id = e.id) AS creature_count,
+              (SELECT GROUP_CONCAT(creature_summary, ', ')
+               FROM (
+                 SELECT COALESCE(ec.name_override, c.name, 'Unknown creature')
+                   || ' (' || COUNT(*) || ')' AS creature_summary
+                 FROM encounter_creatures ec
+                 JOIN creatures c ON c.id = ec.creature_id
+                 WHERE ec.encounter_id = e.id
+                 GROUP BY COALESCE(ec.name_override, c.name, 'Unknown creature')
+                 ORDER BY COALESCE(ec.name_override, c.name, 'Unknown creature')
+               )) AS creature_list,
+              (SELECT GROUP_CONCAT(player_summary, ', ')
+               FROM (
+                 SELECT COALESCE(p.p_name, 'Unknown player') AS player_summary
+                 FROM encounter_players pc
+                 JOIN players p ON p.p_id = pc.player_id
+                 WHERE pc.encounter_id = e.id
+                 GROUP BY pc.player_id, p.p_name
+                 ORDER BY p.p_name
+               )) AS player_list
             FROM encounters e
+            WHERE e.is_complete = ?
             ORDER BY e.name $direction
             ''',
+            variables: [Variable.withBool(widget.completed)],
             readsFrom: {
               database.encounters,
               database.encounterPlayers,
@@ -133,13 +184,66 @@ class _BrowseEncountersWidgetState extends State<BrowseEncountersWidget> {
               name: row.read<String>('name'),
               notes: row.read<String>('notes'),
               playerCount: row.read<int>('player_count'),
+              playerList: row.read<String?>('player_list') ?? '',
               creatureCount: row.read<int>('creature_count'),
+              creatureList: row.read<String?>('creature_list') ?? '',
+              isComplete: widget.completed,
             ),
           )
           .get();
+      final creatureSummaryRows = await database
+          .customSelect(
+            '''
+            SELECT
+              ec.encounter_id,
+              COALESCE(ec.name_override, c.name, 'Unknown creature')
+                AS creature_name,
+              COUNT(*) AS creature_count,
+              ec.is_ally
+            FROM encounter_creatures ec
+            JOIN creatures c ON c.id = ec.creature_id
+            JOIN encounters e ON e.id = ec.encounter_id
+            WHERE e.is_complete = ?
+            GROUP BY
+              ec.encounter_id,
+              COALESCE(ec.name_override, c.name, 'Unknown creature'),
+              ec.is_ally
+            ORDER BY ec.encounter_id, creature_name, ec.is_ally
+            ''',
+            variables: [Variable.withBool(widget.completed)],
+            readsFrom: {database.encounters, database.encounterCreatures},
+          )
+          .get();
+      final creatureSummaries = <int, List<EncounterCreatureSummary>>{};
+      for (final row in creatureSummaryRows) {
+        creatureSummaries
+            .putIfAbsent(row.read<int>('encounter_id'), () => [])
+            .add(
+              EncounterCreatureSummary(
+                name: row.read<String>('creature_name'),
+                count: row.read<int>('creature_count'),
+                isAlly: row.read<bool>('is_ally'),
+              ),
+            );
+      }
+      final encountersWithCreatures = encounters
+          .map(
+            (encounter) => SavedEncounter(
+              id: encounter.id,
+              name: encounter.name,
+              notes: encounter.notes,
+              playerCount: encounter.playerCount,
+              playerList: encounter.playerList,
+              creatureCount: encounter.creatureCount,
+              creatureList: encounter.creatureList,
+              creatureSummaries: creatureSummaries[encounter.id] ?? const [],
+              isComplete: encounter.isComplete,
+            ),
+          )
+          .toList();
       if (!mounted) return;
       setState(() {
-        _encounters = encounters;
+        _encounters = encountersWithCreatures;
         _loadError = null;
         final selectedId = _selectedEncounter?.id;
         _selectedEncounter = selectedId == null
@@ -186,11 +290,19 @@ class _BrowseEncountersWidgetState extends State<BrowseEncountersWidget> {
         return;
       }
 
-      await Navigator.of(context).push<int>(
-        MaterialPageRoute<int>(
-          builder: (_) => EncounterBuildPage(encounter: loaded, isCopy: copy),
-        ),
-      );
+      if (encounter.isComplete && !copy) {
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => RunCombatPage(encounter: loaded, readOnly: true),
+          ),
+        );
+      } else {
+        await Navigator.of(context).push<int>(
+          MaterialPageRoute<int>(
+            builder: (_) => EncounterBuildPage(encounter: loaded, isCopy: copy),
+          ),
+        );
+      }
       await _loadEncounters();
     } catch (error) {
       if (mounted) {
@@ -262,17 +374,37 @@ class _BrowseEncountersWidgetState extends State<BrowseEncountersWidget> {
     }
   }
 
+  Future<void> _toggleComplete(SavedEncounter encounter) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await setEncounterComplete(database, encounter.id, !widget.completed);
+      if (!mounted) return;
+      _scaffoldKey.currentState?.closeEndDrawer();
+      setState(() => _selectedEncounter = null);
+      await _loadEncounters();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.completed
+                ? 'Reactivated ${encounter.name}.'
+                : 'Completed ${encounter.name}.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Could not update encounter: $error')),
+        );
+      }
+    }
+  }
+
   Future<void> _deleteEncounter(SavedEncounter encounter) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(
-          'Delete encounter?',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            color: Colors.white,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        title: const Text('Delete encounter?'),
         content: Text(
           'Are you sure you want to delete "${encounter.name}"? This cannot be undone.',
           style: Theme.of(context).textTheme.bodyLarge,
@@ -280,11 +412,17 @@ class _BrowseEncountersWidgetState extends State<BrowseEncountersWidget> {
         actions: [
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(
+              'Cancel',
+              style: Theme.of(dialogContext).textTheme.bodyLarge,
+            ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
+            child: Text(
+              'Delete',
+              style: Theme.of(dialogContext).textTheme.bodyLarge,
+            ),
           ),
         ],
       ),
@@ -330,12 +468,20 @@ class _BrowseEncountersWidgetState extends State<BrowseEncountersWidget> {
         final encounterList = _loadError != null
             ? Center(child: Text('Could not load encounters: $_loadError'))
             : _encounters.isEmpty
-            ? const Center(child: Text('No saved encounters yet.'))
+            ? Center(
+                child: Text(
+                  widget.completed
+                      ? 'No completed encounters yet.'
+                      : 'No saved encounters yet.',
+                ),
+              )
             : visibleEncounters.isEmpty
             ? const Center(child: Text('No encounters match your search.'))
-            : ListView.builder(
+            : ListView.separated(
                 padding: const EdgeInsets.only(right: AppSpacing.spacingMedium),
                 itemCount: visibleEncounters.length,
+                separatorBuilder: ((context, index) =>
+                    const SizedBox(height: AppSpacing.spacingMin)),
                 itemBuilder: (context, index) {
                   final encounter = visibleEncounters[index];
                   return SizedBox(
@@ -357,6 +503,7 @@ class _BrowseEncountersWidgetState extends State<BrowseEncountersWidget> {
                 onEditPressed: () => _openEditor(selectedEncounter),
                 onCopyPressed: () => _openEditor(selectedEncounter, copy: true),
                 onDeletePressed: () => _deleteEncounter(selectedEncounter),
+                onCompletePressed: () => _toggleComplete(selectedEncounter),
                 onNotesPressed: isWide
                     ? () => _scaffoldKey.currentState?.openEndDrawer()
                     : null,

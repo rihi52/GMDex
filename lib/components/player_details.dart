@@ -80,7 +80,7 @@ class PlayerDetails extends StatelessWidget {
                 ),
                 if (onNotesPressed != null)
                   SizedBox(
-                    width: topButtonWidth,
+                    width: topButtonWidth + 16,
                     child: ElevatedButton(
                       onPressed: onNotesPressed,
                       style: ElevatedButton.styleFrom(

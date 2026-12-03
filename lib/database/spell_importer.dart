@@ -55,6 +55,12 @@ Future<int> importSpellsJson(AppDatabase db, String jsonContent) async {
         continue;
       }
 
+      if (source == 'SRD' &&
+          existing != null &&
+          (jsonDecode(existing.data) as Map).containsKey('_gmdexEditor')) {
+        continue;
+      }
+
       final companion = SpellsCompanion.insert(
         name: name,
         source: source,

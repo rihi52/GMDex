@@ -70,75 +70,78 @@ class _PlayerDetailsEditState extends State<PlayerDetailsEdit> {
             color: AppColors.cardSelected,
             borderRadius: BorderRadius.circular(AppSpacing.cornerRadiusMedium),
           ),
-          padding: const EdgeInsets.all(AppSpacing.spacingSmall),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: ElevatedButton(
-                  onPressed: _submit,
-                  child: Text(
-                    widget.isEditing ? 'Save' : 'Create',
-                    style: Theme.of(context).textTheme.bodyMedium,
+          padding: const EdgeInsets.all(AppSpacing.spacingMedium),
+          child: FocusTraversalGroup(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: ElevatedButton(
+                    onPressed: _submit,
+                    child: Text(
+                      widget.isEditing ? 'Save' : 'Create',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.spacingMedium),
-              TextFormField(
-                initialValue: widget.player == null
-                    ? null
-                    : widget.isEditing
-                    ? widget.player!.pName
-                    : '${widget.player!.pName} (Copy)',
-                style: Theme.of(context).textTheme.titleLarge,
-                decoration: InputDecoration(
-                  border: OutlineInputBorder(),
-                  labelText: 'Name',
-                  labelStyle: Theme.of(context).textTheme.titleMedium,
+                const SizedBox(height: AppSpacing.spacingMedium),
+                TextFormField(
+                  initialValue: widget.player == null
+                      ? null
+                      : widget.isEditing
+                      ? widget.player!.pName
+                      : '${widget.player!.pName} (Copy)',
+                  style: Theme.of(context).textTheme.titleLarge,
+                  decoration: InputDecoration(
+                    border: OutlineInputBorder(),
+                    labelText: 'Name',
+                    labelStyle: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  validator: (value) => (value == null || value.trim().isEmpty)
+                      ? 'Name is required'
+                      : null,
+                  onSaved: (value) => _name = value ?? '',
                 ),
-                validator: (value) => (value == null || value.trim().isEmpty)
-                    ? 'Name is required'
-                    : null,
-                onSaved: (value) => _name = value ?? '',
-              ),
-              _textField(
-                label: 'Class',
-                initialValue: _characterClass,
-                required: true,
-                onSaved: (value) => _characterClass = value ?? '',
-              ),
-              _textField(
-                label: 'Level',
-                initialValue: _level,
-                numeric: true,
-                onSaved: (value) => _level = value ?? '',
-              ),
-              _textField(
-                label: 'Hit Points',
-                initialValue: _hitPoints,
-                numeric: true,
-                onSaved: (value) => _hitPoints = value ?? '',
-              ),
-              _textField(
-                label: 'Armor Class',
-                initialValue: _armorClass,
-                numeric: true,
-                onSaved: (value) => _armorClass = value ?? '',
-              ),
-              _textField(
-                label: 'Passive Perception',
-                initialValue: _passivePerception,
-                numeric: true,
-                onSaved: (value) => _passivePerception = value ?? '',
-              ),
-              _textField(
-                label: 'Original Campaign',
-                initialValue: _campaign,
-                onSaved: (value) => _campaign = value ?? '',
-              ),
-              const SizedBox(height: AppSpacing.spacingMedium),
-            ],
+                SizedBox(height: AppSpacing.spacingSmall,),
+                _textField(
+                  label: 'Class',
+                  initialValue: _characterClass,
+                  required: true,
+                  onSaved: (value) => _characterClass = value ?? '',
+                ),
+                _textField(
+                  label: 'Level',
+                  initialValue: _level,
+                  numeric: true,
+                  onSaved: (value) => _level = value ?? '',
+                ),
+                _textField(
+                  label: 'Hit Points',
+                  initialValue: _hitPoints,
+                  numeric: true,
+                  onSaved: (value) => _hitPoints = value ?? '',
+                ),
+                _textField(
+                  label: 'Armor Class',
+                  initialValue: _armorClass,
+                  numeric: true,
+                  onSaved: (value) => _armorClass = value ?? '',
+                ),
+                _textField(
+                  label: 'Passive Perception',
+                  initialValue: _passivePerception,
+                  numeric: true,
+                  onSaved: (value) => _passivePerception = value ?? '',
+                ),
+                _textField(
+                  label: 'Original Campaign',
+                  initialValue: _campaign,
+                  onSaved: (value) => _campaign = value ?? '',
+                ),
+                const SizedBox(height: AppSpacing.spacingMedium),
+              ],
+            ),
           ),
         ),
       ),

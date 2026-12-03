@@ -257,13 +257,7 @@ class _BrowseSpellsWidgetState extends State<BrowseSpellsWidget> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(
-          'Delete spell?',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            color: Colors.white,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        title: const Text('Delete spell?'),
         content: Text(
           'Are you sure you want to delete "${spell.name}"? '
           'This cannot be undone.',
@@ -272,11 +266,17 @@ class _BrowseSpellsWidgetState extends State<BrowseSpellsWidget> {
         actions: [
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(
+              'Cancel',
+              style: Theme.of(dialogContext).textTheme.bodyLarge,
+            ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
+            child: Text(
+              'Delete',
+              style: Theme.of(dialogContext).textTheme.bodyLarge,
+            ),
           ),
         ],
       ),
@@ -341,7 +341,6 @@ class _BrowseSpellsWidgetState extends State<BrowseSpellsWidget> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          titleTextStyle: Theme.of(context).textTheme.labelMedium,
           title: const Text('Filters'),
           content: SizedBox(
             width: 320,
@@ -384,31 +383,31 @@ class _BrowseSpellsWidgetState extends State<BrowseSpellsWidget> {
             ),
           ),
           actions: [
-            TextButton(
-              style: TextButton.styleFrom(
-                textStyle: Theme.of(context).textTheme.labelMedium,
-              ),
+            ElevatedButton(
               onPressed: () => setLocal(() {
                 level = '';
                 school = {};
                 source = '';
                 ritual = false;
               }),
-              child: const Text('Clear'),
-            ),
-            TextButton(
-              style: TextButton.styleFrom(
-                textStyle: Theme.of(context).textTheme.labelMedium,
+              child: Text(
+                'Clear',
+                style: Theme.of(context).textTheme.bodyLarge,
               ),
+            ),
+            ElevatedButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              style: TextButton.styleFrom(
-                textStyle: Theme.of(context).textTheme.labelMedium,
+              child: Text(
+                'Cancel',
+                style: Theme.of(context).textTheme.bodyLarge,
               ),
+            ),
+            ElevatedButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Apply'),
+              child: Text(
+                'Apply',
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
             ),
           ],
         ),

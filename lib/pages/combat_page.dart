@@ -2,6 +2,7 @@
 //
 // It loads available players and creatures, validates encounter fields, and
 // routes the assembled domain model to either persistence or live combat.
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:gmdex/theme/apptheme.dart';
@@ -11,6 +12,7 @@ import 'package:gmdex/components/player_card.dart';
 import 'package:gmdex/components/responsive_layout.dart';
 import 'package:gmdex/models/combat.dart';
 import 'package:gmdex/components/combatant_card.dart';
+import 'package:gmdex/components/confirm_exit_without_saving.dart';
 import 'package:gmdex/database/database.dart';
 import 'package:gmdex/database/encounter_writer.dart';
 import 'package:gmdex/database/database_initialize.dart';
@@ -18,16 +20,22 @@ import 'package:gmdex/pages/combat_run_page.dart';
 import 'package:gmdex/components/difficulty_calculator.dart';
 import 'package:gmdex/components/notes_drawer.dart';
 import 'package:gmdex/components/creature_calculations.dart'
-    show tryParseFraction;
+    show abilityModifier;
 import 'package:gmdex/models/creature.dart' show crToXp;
-import 'package:gmdex/models/difficulty_calculator_ruleset.dart';
+import 'package:gmdex/components/dice_roller.dart';
 
 /// Starts a new encounter or edits/copies the supplied saved encounter.
 class EncounterBuildPage extends StatefulWidget {
-  const EncounterBuildPage({super.key, this.encounter, this.isCopy = false});
+  const EncounterBuildPage({
+    super.key,
+    this.encounter,
+    this.isCopy = false,
+    this.editingRunningEncounter = false,
+  });
 
   final Encounter? encounter;
   final bool isCopy;
+  final bool editingRunningEncounter;
 
   @override
   State<EncounterBuildPage> createState() => _EncounterBuildPageState();
@@ -39,9 +47,14 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
   final _playerSearchController = SearchController();
   final _creatureSearchController = SearchController();
   late final TextEditingController _encounterNameController;
+  late final TextEditingController _encounterNotesController;
+  late List<Object?> _initialState;
+  bool _confirmingReturn = false;
 
   List<PlayerRow> _allPlayers = [];
   List<CreatureRow> _allCreatures = [];
+  bool _catalogsLoaded = false;
+  int _initiativeRollVersion = 0;
   int? _selectedId; // creature id, so the highlight survives filtering
   String? playerSearchTerm;
   String? creatureSearchTerm;
@@ -53,7 +66,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
   late Encounter currentEncounter;
   Future<void>? _defaultNameLoad;
 
-  double searchBarWidth = 275;
+  double searchBarWidth = 260;
   double buttonWidth = 75;
   double buttonHeight = 40;
   double drawerWidth = 380;
@@ -63,6 +76,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
     _playerSearchController.dispose();
     _creatureSearchController.dispose();
     _encounterNameController.dispose();
+    _encounterNotesController.dispose();
     super.dispose();
   }
 
@@ -79,23 +93,50 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
                 ? '${initialEncounter.name} (Copy)'
                 : initialEncounter.name,
             currentTurnIndex: initialEncounter.currentTurnIndex,
-            combatants: List.of(initialEncounter.combatants),
+            combatants: initialEncounter.combatants
+                .map((combatant) => combatant.copy())
+                .toList(),
             encounterNotes: initialEncounter.encounterNotes,
             hasStarted: widget.isCopy ? false : initialEncounter.hasStarted,
           );
     _encounterNameController = TextEditingController(
       text: currentEncounter.name,
     );
+    _encounterNotesController = TextEditingController(
+      text: currentEncounter.encounterNotes ?? '',
+    );
+    _initialState = _encounterState();
     if (initialEncounter == null) {
       _defaultNameLoad = _loadDefaultName();
     }
     _loadData();
   }
 
+  List<Object?> _encounterState() => Encounter(
+    name: _encounterNameController.text,
+    currentTurnIndex: currentEncounter.currentTurnIndex,
+    combatants: currentEncounter.combatants,
+    encounterNotes: _encounterNotesController.text,
+    hasStarted: currentEncounter.hasStarted,
+  ).stateSnapshot;
+
+  Future<void> _returnFromEditor() async {
+    if (_confirmingReturn || !Navigator.of(context).canPop()) return;
+    if (!listEquals(_initialState, _encounterState())) {
+      _confirmingReturn = true;
+      final confirmed = await confirmExitWithoutSaving(context);
+      _confirmingReturn = false;
+      if (!confirmed || !mounted) return;
+    }
+    if (mounted) Navigator.of(context).pop();
+  }
+
   Future<void> _loadDefaultName() async {
     final name = database.encounters.name;
     final query = database.selectOnly(database.encounters)..addColumns([name]);
-    final existingNames = (await query.get()).map((row) => row.read(name)).toSet();
+    final existingNames = (await query.get())
+        .map((row) => row.read(name))
+        .toSet();
     if (!mounted) return;
     var number = 1;
     while (existingNames.contains('Encounter $number')) {
@@ -107,6 +148,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
       combatants: [],
     );
     _encounterNameController.text = currentEncounter.name;
+    _initialState = _encounterState();
   }
 
   Future<void> _loadData() async {
@@ -121,6 +163,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
     setState(() {
       _allPlayers = playerRows;
       _allCreatures = creatureRows;
+      _catalogsLoaded = true;
       _resetStaleCreatureFilters();
     });
   }
@@ -212,9 +255,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
                     title: const Text('Return'),
                     onTap: () {
                       Navigator.of(drawerContext).pop();
-                      if (mounted && Navigator.of(context).canPop()) {
-                        Navigator.of(context).pop();
-                      }
+                      if (mounted) _returnFromEditor();
                     },
                   ),
                   ListTile(
@@ -262,7 +303,6 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          titleTextStyle: Theme.of(context).textTheme.labelMedium,
           title: const Text('Creature Filters'),
           content: SizedBox(
             width: 320,
@@ -316,10 +356,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
             ),
           ),
           actions: [
-            TextButton(
-              style: TextButton.styleFrom(
-                textStyle: Theme.of(context).textTheme.labelMedium,
-              ),
+            ElevatedButton(
               onPressed: () => setLocal(() {
                 type = {};
                 size = '';
@@ -327,21 +364,24 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
                 crMin = '';
                 crMax = '';
               }),
-              child: const Text('Clear'),
-            ),
-            TextButton(
-              style: TextButton.styleFrom(
-                textStyle: Theme.of(context).textTheme.labelMedium,
+              child: Text(
+                'Clear',
+                style: Theme.of(context).textTheme.bodyLarge,
               ),
+            ),
+            ElevatedButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              style: TextButton.styleFrom(
-                textStyle: Theme.of(context).textTheme.labelMedium,
+              child: Text(
+                'Cancel',
+                style: Theme.of(context).textTheme.bodyLarge,
               ),
+            ),
+            ElevatedButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Apply'),
+              child: Text(
+                'Apply',
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
             ),
           ],
         ),
@@ -402,53 +442,12 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
     );
   }
 
-  List<int> get _partyLevels => [
-    for (final combatant in currentEncounter.combatants)
-      if (combatant.isPlayer)
-        _allPlayers
-                .where((player) => player.pId == combatant.playerId)
-                .firstOrNull
-                ?.pLevel ??
-            1,
-  ];
-
-  List<int> get _monsterXp => [
-    for (final combatant in currentEncounter.combatants)
-      if (!combatant.isPlayer)
-        for (var i = 0; i < combatant.quantity; i++)
-          xpForChallengeRating(
-            _allCreatures
-                .where((creature) => creature.id == combatant.creatureId)
-                .firstOrNull
-                ?.challengeRating,
-            xpOverride: _allCreatures
-                .where((creature) => creature.id == combatant.creatureId)
-                .firstOrNull
-                ?.xpOverride,
-          ),
-  ];
-
-  List<double?> get _monsterCr => [
-    for (final combatant in currentEncounter.combatants)
-      if (!combatant.isPlayer)
-        for (var i = 0; i < combatant.quantity; i++)
-          tryParseFraction(
-            _allCreatures
-                    .where((creature) => creature.id == combatant.creatureId)
-                    .firstOrNull
-                    ?.challengeRating ??
-                '',
-          ),
-  ];
-
   Widget _difficultyCalculator() {
-    return ValueListenableBuilder<DifficultyCalculatorRuleset>(
-      valueListenable: selectedDifficultyCalculator,
-      builder: (context, ruleset, _) => DifficultyCalculator(
-        partyLevels: _partyLevels,
-        monsterXp: _monsterXp,
-        monsterCr: _monsterCr,
-        ruleset: ruleset,
+    return SingleChildScrollView(
+      child: EncounterDifficultyCalculator(
+        combatants: currentEncounter.combatants,
+        players: _allPlayers,
+        creatures: _allCreatures,
       ),
     );
   }
@@ -541,6 +540,36 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
       }
       return;
     }
+  }
+
+  void _rollInitiative() {
+    final creaturesById = {for (final row in _allCreatures) row.id: row};
+    final combatants = currentEncounter.combatants.where(
+      (combatant) => !combatant.isPlayer,
+    );
+    for (final combatant in combatants) {
+      if (!creaturesById.containsKey(combatant.creatureId)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Could not roll initiative: creature "${combatant.name}" was not found.',
+            ),
+          ),
+        );
+        return;
+      }
+    }
+
+    setState(() {
+      for (final combatant in combatants) {
+        final creature = creaturesById[combatant.creatureId]!;
+        combatant.initiative = diceRoller(
+          diceSize: 20,
+          modifier: abilityModifier(creature.dexterity),
+        );
+      }
+      _initiativeRollVersion++;
+    });
   }
 
   // ---------- Shared pieces used by both layouts ----------
@@ -675,6 +704,9 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
           key: ObjectKey(combatant),
           isCreature: !combatant.isPlayer,
           combatant: combatant,
+          initiativeRollVersion: combatant.isPlayer
+              ? 0
+              : _initiativeRollVersion,
           onQuantityChanged: (_) => setState(() {}),
           onMaskedChanged: (_) => setState(() {}),
           onAllyChanged: (_) => setState(() {}),
@@ -685,9 +717,9 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
     );
   }
 
-  Widget _actionButton(String label, VoidCallback onPressed) {
+  Widget _actionButton(String label, VoidCallback? onPressed) {
     return SizedBox(
-      width: ResponsiveLayout.isMobilePlatform ? 55 : 75,
+      width: ResponsiveLayout.isMobilePlatform ? 55 : 65,
       child: ElevatedButton(
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
@@ -709,58 +741,72 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
     List<Widget> Function() suggestions,
     bool isCreatures,
   ) {
-    return SizedBox(
-      height: 40,
-      width: searchBarWidth,
-      child: Row(
-        children: [
-          Expanded(
-            child: SearchAnchor(
-              searchController: searchController,
-              builder: (BuildContext context, SearchController controller) {
-                return SearchBar(
-                  controller: controller,
-                  hintText: hint,
-                  onChanged: onChanged,
-                  constraints: const BoxConstraints(
-                    minWidth: 0,
-                    minHeight: 40,
-                    maxHeight: 40,
-                  ),
-                );
-              },
-              suggestionsBuilder:
-                  (BuildContext context, SearchController controller) {
-                    return suggestions();
-                  },
-            ),
-          ),
-          if (isCreatures)
-            SizedBox(
-              width: 40,
-              height: 40,
-              child: IconButton(
-                onPressed: _showCreatureFilterDialog,
-                tooltip: 'Filter creatures',
-                padding: EdgeInsets.zero,
-                visualDensity: VisualDensity.compact,
-                color: _activeCreatureFilterCount == 0
-                    ? null
-                    : Theme.of(context).colorScheme.primary,
-                icon: Badge(
-                  isLabelVisible: _activeCreatureFilterCount > 0,
-                  label: Text('$_activeCreatureFilterCount'),
-                  child: const Icon(Icons.filter_list),
-                ),
+    return ConstrainedBox(
+      constraints: BoxConstraints(minWidth: searchBarWidth, maxWidth: 450),
+      child: SizedBox(
+        width: double.infinity,
+        height: 40,
+        child: Row(
+          children: [
+            Expanded(
+              child: SearchAnchor(
+                searchController: searchController,
+                builder: (BuildContext context, SearchController controller) {
+                  return SearchBar(
+                    controller: controller,
+                    hintText: hint,
+                    onChanged: onChanged,
+                    constraints: const BoxConstraints(
+                      minWidth: 0,
+                      minHeight: 40,
+                      maxHeight: 40,
+                    ),
+                  );
+                },
+                suggestionsBuilder:
+                    (BuildContext context, SearchController controller) {
+                      return suggestions();
+                    },
               ),
             ),
-        ],
+            SizedBox(width: AppSpacing.spacingMedium),
+            if (isCreatures)
+              SizedBox(
+                width: 30,
+                height: 40,
+                child: IconButton(
+                  onPressed: _showCreatureFilterDialog,
+                  tooltip: 'Filter creatures',
+                  padding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
+                  color: _activeCreatureFilterCount == 0
+                      ? null
+                      : Theme.of(context).colorScheme.primary,
+                  icon: Badge(
+                    isLabelVisible: _activeCreatureFilterCount > 0,
+                    label: Text('$_activeCreatureFilterCount'),
+                    child: const Icon(Icons.filter_list),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    return PopScope<int>(
+      canPop: !widget.editingRunningEncounter,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && widget.editingRunningEncounter) _returnFromEditor();
+      },
+      child: _buildPage(context),
+    );
+  }
+
+  Widget _buildPage(BuildContext context) {
     final defaultNameLoad = _defaultNameLoad;
     if (defaultNameLoad != null) {
       return FutureBuilder<void>(
@@ -770,7 +816,9 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
             return Scaffold(
               appBar: AppBar(leading: _navigationMenuButton()),
               body: Center(
-                child: Text('Could not load encounter names: ${snapshot.error}'),
+                child: Text(
+                  'Could not load encounter names: ${snapshot.error}',
+                ),
               ),
             );
           }
@@ -809,56 +857,81 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
           backgroundColor: AppColors.appBlack,
           scrolledUnderElevation: 0,
           leading: _navigationMenuButton(),
+          titleSpacing: 0,
           title: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _searchBar(
-                'Search Players',
-                _playerSearchController,
-                (value) => setState(() => playerSearchTerm = value),
-                () => _visiblePlayers
-                    .map<Widget>(
-                      (player) => Text(
-                        player.pName,
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
-                    )
-                    .toList(),
-                false,
-              ),
-              _actionButton('Save', _save),
-              SizedBox(
-                width: 250,
-                child: TextFormField(
-                  controller: _encounterNameController,
-                  onSaved: _saveEncounterName,
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Enter an encounter name'
-                      : null,
-                  decoration: InputDecoration(
-                    labelStyle: Theme.of(context).textTheme.bodyMedium,
-                    labelText: 'Encounter Name',
-                    isDense: true,
-                    border: OutlineInputBorder(),
-                    filled: true,
-                    fillColor: AppColors.background,
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: _searchBar(
+                    'Search Players',
+                    _playerSearchController,
+                    (value) => setState(() => playerSearchTerm = value),
+                    () => _visiblePlayers
+                        .map<Widget>(
+                          (player) => Text(
+                            player.pName,
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                        )
+                        .toList(),
+                    false,
                   ),
                 ),
               ),
-              _actionButton('Start', _start),
-              _searchBar(
-                'Search Creatures',
-                _creatureSearchController,
-                (value) => setState(() => creatureSearchTerm = value),
-                () => _visibleCreatures
-                    .map<Widget>(
-                      (creature) => Text(
-                        creature.name,
-                        style: Theme.of(context).textTheme.labelSmall,
+              Flex(
+                direction: Axis.horizontal,
+                spacing: AppSpacing.spacingMedium,
+                children: [
+                  SizedBox(
+                    width: 250,
+                    child: TextFormField(
+                      controller: _encounterNameController,
+                      onSaved: _saveEncounterName,
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'Enter an encounter name'
+                          : null,
+                      decoration: InputDecoration(
+                        labelStyle: Theme.of(context).textTheme.bodyMedium,
+                        labelText: 'Encounter Name',
+                        isDense: true,
+                        border: OutlineInputBorder(),
+                        filled: true,
+                        fillColor: AppColors.background,
                       ),
-                    )
-                    .toList(),
-                true,
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: _catalogsLoaded ? _rollInitiative : null,
+                    icon: const Icon(Icons.casino),
+                    tooltip: 'Roll Initiative',
+                  ),
+                  _actionButton('Save', _save),
+                  if (!widget.editingRunningEncounter)
+                    _actionButton('Start', _start),
+                ],
+              ),
+              SizedBox(width: AppSpacing.spacingMedium),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: _searchBar(
+                    'Search Creatures',
+                    _creatureSearchController,
+                    (value) => setState(() => creatureSearchTerm = value),
+                    () => _visibleCreatures
+                        .map<Widget>(
+                          (creature) => Text(
+                            creature.name,
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                        )
+                        .toList(),
+                    true,
+                  ),
+                ),
               ),
             ],
           ),
@@ -876,8 +949,8 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
               child: Column(
                 children: [
                   Expanded(flex: 6, child: _encounterList()),
-                  Expanded(
-                    flex: 2,
+                  SizedBox(
+                    height: 160,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         border: BoxBorder.fromLTRB(
@@ -903,7 +976,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
                       expands: true,
                       maxLines: null,
                       textAlignVertical: TextAlignVertical.top,
-                      initialValue: currentEncounter.encounterNotes,
+                      controller: _encounterNotesController,
                       onSaved: _saveEncounterNotes,
                       decoration: InputDecoration(
                         label: NotesLabel(
@@ -1045,6 +1118,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
               fillColor: AppColors.background,
             ),
           ),
+          titleSpacing: 0,
           actions: keyboardVisible
               ? const []
               : [
@@ -1053,10 +1127,11 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
                     tooltip: 'Players',
                     icon: const Icon(Icons.people),
                     onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+                    hoverColor: AppColors.background,
                     style: ResponsiveLayout.isMobilePlatform
                         ? IconButton.styleFrom(
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            padding: const EdgeInsets.all(6),
+                            padding: const EdgeInsets.all(8),
                             minimumSize: Size.zero,
                             visualDensity: VisualDensity.compact,
                           )
@@ -1067,24 +1142,104 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
                     tooltip: 'Bestiary',
                     icon: const Icon(Icons.pets),
                     onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
+                    hoverColor: AppColors.background,
                     style: ResponsiveLayout.isMobilePlatform
                         ? IconButton.styleFrom(
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            padding: const EdgeInsets.all(6),
+                            padding: const EdgeInsets.all(8),
                             minimumSize: Size.zero,
                             visualDensity: VisualDensity.compact,
                           )
                         : null,
                   ),
-                  SizedBox(
-                    width: ResponsiveLayout.isMobilePlatform
-                        ? 2
-                        : AppSpacing.cornerRadiusSmall,
-                  ),
-                  _actionButton('Save', _save),
-                  const SizedBox(width: AppSpacing.spacingSmall),
-                  _actionButton('Start', _start),
-                  const SizedBox(width: AppSpacing.spacingSmall),
+                  SizedBox(width: AppSpacing.spacingMin),
+                  if (ResponsiveLayout.isMobilePlatform)
+                    PopupMenuButton<void>(
+                      tooltip: 'Encounter actions',
+                      icon: const Icon(Icons.arrow_drop_down, size: 38),
+                      padding: const EdgeInsets.all(2),
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: BorderRadius.all(
+                          Radius.circular(AppSpacing.cornerRadiusMedium),
+                        ),
+                      ),
+                      itemBuilder: (context) => [
+                        PopupMenuItem<void>(
+                          onTap: _save,
+                          child: Text(
+                            'Save',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        ),
+                        if (!widget.editingRunningEncounter)
+                          PopupMenuItem<void>(
+                            onTap: _start,
+                            child: Text(
+                              'Start',
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                          ),
+                        PopupMenuItem<void>(
+                          enabled: _catalogsLoaded,
+                          onTap: _rollInitiative,
+                          child: Text(
+                            'Roll',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        ),
+                      ],
+                    )
+                  else ...[
+                    IconButton(
+                      onPressed: _catalogsLoaded ? _rollInitiative : null,
+                      hoverColor: AppColors.background,
+                      icon: const Icon(Icons.casino),
+                      tooltip: 'Roll Initiative',
+                      style: ResponsiveLayout.isMobilePlatform
+                          ? IconButton.styleFrom(
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              padding: const EdgeInsets.all(6),
+                              minimumSize: Size.zero,
+                              visualDensity: VisualDensity.compact,
+                            )
+                          : null,
+                    ),
+                    SizedBox(width: AppSpacing.spacingMin),
+                    IconButton(
+                      onPressed: _save,
+                      icon: const Icon(Icons.save),
+                      hoverColor: AppColors.background,
+                      tooltip: 'Save Encounter',
+                      style: ResponsiveLayout.isMobilePlatform
+                          ? IconButton.styleFrom(
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              padding: const EdgeInsets.all(6),
+                              minimumSize: Size.zero,
+                              visualDensity: VisualDensity.compact,
+                            )
+                          : null,
+                    ),
+                    // _actionButton('Save', _save),
+                    const SizedBox(width: AppSpacing.spacingMin),
+                    if (!widget.editingRunningEncounter) ...[
+                      IconButton(
+                        onPressed: _start,
+                        icon: const Icon(Icons.play_arrow),
+                        tooltip: 'Start Encounter',
+                        hoverColor: AppColors.background,
+                        style: ResponsiveLayout.isMobilePlatform
+                            ? IconButton.styleFrom(
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                padding: const EdgeInsets.all(6),
+                                minimumSize: Size.zero,
+                                visualDensity: VisualDensity.compact,
+                              )
+                            : null,
+                      ),
+                      // _actionButton('Start', _start),
+                      const SizedBox(width: AppSpacing.spacingMin),
+                    ],
+                  ],
                 ],
         ),
         drawer: _searchDrawer(
@@ -1107,7 +1262,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
           child: Column(
             children: [
               currentEncounter.combatants.isEmpty
-                  ? const Expanded(
+                  ? Expanded(
                       flex: 6,
                       child: Center(
                         child: Text(
@@ -1117,8 +1272,8 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
                       ),
                     )
                   : Expanded(flex: 6, child: _encounterList()),
-              Expanded(
-                flex: 3,
+              SizedBox(
+                height: 160,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     border: BoxBorder.fromLTRB(
@@ -1144,7 +1299,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
                   expands: true,
                   maxLines: null,
                   textAlignVertical: TextAlignVertical.top,
-                  initialValue: currentEncounter.encounterNotes,
+                  controller: _encounterNotesController,
                   onSaved: _saveEncounterNotes,
                   decoration: InputDecoration(
                     label: NotesLabel(

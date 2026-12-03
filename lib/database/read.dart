@@ -299,19 +299,43 @@ CreatureRegionalEffect _parseRegionalEffect(List entries) {
 
 String parseEntries(List entries) {
   final parts = <String>[];
-  for (final entry in entries) {
+
+  // CHANGED: recursive, so nested entries and tables aren't skipped
+  void visit(dynamic entry) {
     if (entry is String) {
       parts.add(entry);
+    } else if (entry is List) {
+      entry.forEach(visit);
     } else if (entry is Map && entry['type'] == 'list') {
       for (final item in entry['items'] as List) {
         if (item is String) {
           parts.add('• $item\n');
         } else if (item is Map && item['type'] == 'item') {
-          parts.add('• ${item['name']} ${item['entry']}\n');
+          final body =
+              item['entry'] ?? (item['entries'] as List?)?.join(' ') ?? '';
+          parts.add('• ${item['name']} $body\n');
+        } else {
+          visit(item);
         }
       }
+    } else if (entry is Map && entry['type'] == 'table') {
+      final rows = [
+        if (entry['colLabels'] != null) entry['colLabels'],
+        ...?entry['rows'] as List?,
+      ];
+      for (final row in rows) {
+        final cells = (row is Map ? row['row'] : row) as List;
+        parts.add(cells
+            .map((c) => c is Map ? c['entry'] ?? '' : c)
+            .join(' | '));
+      }
+    } else if (entry is Map) {
+      if (entry['name'] != null) parts.add('${entry['name']}.');
+      visit(entry['entry'] ?? entry['entries']);
     }
   }
+
+  visit(entries);
   String text = parts.join('\n');
 
   // Attack types
@@ -320,6 +344,7 @@ String parseEntries(List entries) {
   text = text.replaceAll('{@atk mw,rw}', 'Melee or Ranged Weapon Attack:');
   text = text.replaceAll('{@atk ms}', 'Melee Spell Attack:');
   text = text.replaceAll('{@atk rs}', 'Ranged Spell Attack:');
+  text = text.replaceAll('{@atk ms,rs}', 'Melee or Ranged Spell Attack:');
 
   // DC
   text = text.replaceAllMapped(
@@ -327,64 +352,20 @@ String parseEntries(List entries) {
     (match) => 'DC ${match.group(1)}',
   );
 
-  // Hit bonus
-  text = text.replaceAllMapped(
-    RegExp(r'\{@hit (\d+)\}'),
-    (match) => '+${match.group(1)}',
-  );
+  // CHANGED: allows negative hit bonuses
+  text = text.replaceAllMapped(RegExp(r'\{@hit (-?\d+)\}'), (match) {
+    final bonus = match.group(1)!;
+    return bonus.startsWith('-') ? bonus : '+$bonus';
+  });
 
-  // Scaled dice markup stores the displayed dice before its scaling data.
+  // CHANGED: scaled dice show the per-level increase (third field)
   text = text.replaceAllMapped(
-    RegExp(r'\{@scaledice ([^|}]+)(?:\|[^}]*)?\}'),
-    (match) => match.group(1)!.trim(),
-  );
-
-  // Hit result
-  text = text.replaceAllMapped(
-    RegExp(r'\{@h\}(\d+)'),
-    (match) => 'Hit: ${match.group(1)}',
-  );
-
-  // Dice and damage
-  text = text.replaceAllMapped(
-    RegExp(r'\{@dice ([^}]+)\}'),
-    (match) => match.group(1)!,
-  );
-  text = text.replaceAllMapped(
-    RegExp(r'\{@damage ([^}]+)\}'),
+    RegExp(r'\{@scale(?:dice|damage) [^|}]*\|[^|}]*\|([^|}]+)[^}]*\}'),
     (match) => match.group(1)!,
   );
 
-  // Conditions, skills, spells, creatures, items, actions
-  text = text.replaceAllMapped(
-    RegExp(r'\{@condition ([^}]+)\}'),
-    (match) => match.group(1)!,
-  );
-  text = text.replaceAllMapped(
-    RegExp(r'\{@skill ([^}]+)\}'),
-    (match) => match.group(1)!,
-  );
-  text = text.replaceAllMapped(
-    RegExp(r'\{@spell ([^}]+)\}'),
-    (match) => match.group(1)!,
-  );
-  text = text.replaceAllMapped(
-    RegExp(r'\{@creature ([^}]+)\}'),
-    (match) => match.group(1)!,
-  );
-  text = text.replaceAllMapped(
-    RegExp(r'\{@item ([^}]+)\}'),
-    (match) => match.group(1)!,
-  );
-  text = text.replaceAllMapped(
-    RegExp(r'\{@action ([^}]+)\}'),
-    (match) => match.group(1)!,
-  );
-
-  text = text.replaceAllMapped(
-    RegExp(r'\{@quickref ([^|]+)\|\|[^}]*\}'),
-    (match) => match.group(1)!,
-  );
+  // CHANGED: works even when no number follows
+  text = text.replaceAll('{@h}', 'Hit: ');
 
   text = text.replaceAllMapped(
     RegExp(r'\{@recharge (\d+)-(\d+)\}'),
@@ -393,16 +374,139 @@ String parseEntries(List entries) {
 
   text = text.replaceAll('{@recharge}', 'Recharge 6');
 
+  // CHANGED: 4 means 4-6
   text = text.replaceAllMapped(RegExp(r'\{@recharge (\d+)\}'), (match) {
-    final min = int.parse(match.group(1)!);
-    return 'Recharge $min-${min + 1}';
+    final min = match.group(1)!;
+    return min == '6' ? 'Recharge 6' : 'Recharge $min-6';
   });
 
-  // Catch-all for any remaining {@tag content} patterns
-  text = text.replaceAllMapped(
-    RegExp(r'\{@\w+ ([^}]+)\}'),
-    (match) => match.group(1)!,
-  );
+  // CHANGED: one rule for all other tags, handling pipes and nesting
+  final tag = RegExp(r'\{@(\w+) ([^{}]*)\}');
+  while (tag.hasMatch(text)) {
+    text = text.replaceAllMapped(tag, (match) {
+      final name = match.group(1)!;
+      final fields = match.group(2)!.split('|');
+      final index = switch (name) {
+        'dice' || 'damage' => 1,
+        'quickref' => 4,
+        'filter' || 'book' || 'adventure' => 0,
+        _ => 2,
+      };
+      return fields.length > index && fields[index].isNotEmpty
+          ? fields[index]
+          : fields.first;
+    });
+  }
 
   return text;
 }
+
+// String parseEntries(List entries) {
+//   final parts = <String>[];
+//   for (final entry in entries) {
+//     if (entry is String) {
+//       parts.add(entry);
+//     } else if (entry is Map && entry['type'] == 'list') {
+//       for (final item in entry['items'] as List) {
+//         if (item is String) {
+//           parts.add('• $item\n');
+//         } else if (item is Map && item['type'] == 'item') {
+//           parts.add('• ${item['name']} ${item['entry']}\n');
+//         }
+//       }
+//     }
+//   }
+//   String text = parts.join('\n');
+
+//   // Attack types
+//   text = text.replaceAll('{@atk mw}', 'Melee Weapon Attack:');
+//   text = text.replaceAll('{@atk rw}', 'Ranged Weapon Attack:');
+//   text = text.replaceAll('{@atk mw,rw}', 'Melee or Ranged Weapon Attack:');
+//   text = text.replaceAll('{@atk ms}', 'Melee Spell Attack:');
+//   text = text.replaceAll('{@atk rs}', 'Ranged Spell Attack:');
+
+//   // DC
+//   text = text.replaceAllMapped(
+//     RegExp(r'\{@dc (\d+)\}'),
+//     (match) => 'DC ${match.group(1)}',
+//   );
+
+//   // Hit bonus
+//   text = text.replaceAllMapped(
+//     RegExp(r'\{@hit (\d+)\}'),
+//     (match) => '+${match.group(1)}',
+//   );
+
+//   // Scaled dice markup stores the displayed dice before its scaling data.
+//   text = text.replaceAllMapped(
+//     RegExp(r'\{@scaledice ([^|}]+)(?:\|[^}]*)?\}'),
+//     (match) => match.group(1)!.trim(),
+//   );
+
+//   // Hit result
+//   text = text.replaceAllMapped(
+//     RegExp(r'\{@h\}(\d+)'),
+//     (match) => 'Hit: ${match.group(1)}',
+//   );
+
+//   // Dice and damage
+//   text = text.replaceAllMapped(
+//     RegExp(r'\{@dice ([^}]+)\}'),
+//     (match) => match.group(1)!,
+//   );
+//   text = text.replaceAllMapped(
+//     RegExp(r'\{@damage ([^}]+)\}'),
+//     (match) => match.group(1)!,
+//   );
+
+//   // Conditions, skills, spells, creatures, items, actions
+//   text = text.replaceAllMapped(
+//     RegExp(r'\{@condition ([^}]+)\}'),
+//     (match) => match.group(1)!,
+//   );
+//   text = text.replaceAllMapped(
+//     RegExp(r'\{@skill ([^}]+)\}'),
+//     (match) => match.group(1)!,
+//   );
+//   text = text.replaceAllMapped(
+//     RegExp(r'\{@spell ([^}]+)\}'),
+//     (match) => match.group(1)!,
+//   );
+//   text = text.replaceAllMapped(
+//     RegExp(r'\{@creature ([^}]+)\}'),
+//     (match) => match.group(1)!,
+//   );
+//   text = text.replaceAllMapped(
+//     RegExp(r'\{@item ([^}]+)\}'),
+//     (match) => match.group(1)!,
+//   );
+//   text = text.replaceAllMapped(
+//     RegExp(r'\{@action ([^}]+)\}'),
+//     (match) => match.group(1)!,
+//   );
+
+//   text = text.replaceAllMapped(
+//     RegExp(r'\{@quickref ([^|]+)\|\|[^}]*\}'),
+//     (match) => match.group(1)!,
+//   );
+
+//   text = text.replaceAllMapped(
+//     RegExp(r'\{@recharge (\d+)-(\d+)\}'),
+//     (match) => 'Recharge ${match.group(1)}-${match.group(2)}',
+//   );
+
+//   text = text.replaceAll('{@recharge}', 'Recharge 6');
+
+//   text = text.replaceAllMapped(RegExp(r'\{@recharge (\d+)\}'), (match) {
+//     final min = int.parse(match.group(1)!);
+//     return 'Recharge $min-${min + 1}';
+//   });
+
+//   // Catch-all for any remaining {@tag content} patterns
+//   text = text.replaceAllMapped(
+//     RegExp(r'\{@\w+ ([^}]+)\}'),
+//     (match) => match.group(1)!,
+//   );
+
+//   return text;
+// }

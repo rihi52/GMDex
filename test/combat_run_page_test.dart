@@ -9,6 +9,133 @@ import 'package:gmdex/theme/apptheme.dart';
 import 'package:gmdex/models/turn_highlight_preference.dart';
 
 void main() {
+  Future<void> openExitTestEncounter(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        routes: {'/home': (_) => const Scaffold(body: Text('Home'))},
+        home: RunCombatPage(
+          encounter: Encounter(
+            name: 'Test',
+            currentTurnIndex: 0,
+            combatants: [
+              Combatant(
+                name: 'Goblin',
+                isPlayer: false,
+                currentHitPoints: 10,
+                maxHitPoints: 10,
+                initiative: 10,
+                quantity: 1,
+                creatureId: 1,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  testWidgets('unchanged encounter exits without confirmation', (tester) async {
+    await openExitTestEncounter(tester);
+    await tester.tap(find.text('Exit'));
+    await tester.pumpAndSettle();
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  testWidgets('exit confirmation can be cancelled or accepted', (tester) async {
+    await openExitTestEncounter(tester);
+    await tester.enterText(find.byType(TextField).last, 'A note');
+    await tester.tap(find.text('Exit'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Changes to this encounter will be lost.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RunCombatPage), findsOneWidget);
+    expect(find.text('A note'), findsOneWidget);
+
+    await tester.tap(find.text('Exit'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Exit without saving'));
+    await tester.pumpAndSettle();
+    expect(find.text('Home'), findsOneWidget);
+  });
+
+  testWidgets('reverting encounter changes exits without confirmation', (
+    tester,
+  ) async {
+    await openExitTestEncounter(tester);
+    await tester.enterText(find.byType(TextField).last, 'A note');
+    await tester.enterText(find.byType(TextField).last, '');
+    await tester.tap(find.text('Exit'));
+    await tester.pumpAndSettle();
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  for (final change in [
+    'turn',
+    'initiative',
+    'hit points',
+    'name',
+    'mask',
+    'ally',
+    'condition',
+  ]) {
+    testWidgets(
+      '$change changes require exit confirmation',
+      (tester) async {
+        await openExitTestEncounter(tester);
+        final card = find.byType(RunCombatantCard);
+        switch (change) {
+          case 'turn':
+            await tester.tap(find.text('Next'));
+          case 'initiative':
+            await tester.enterText(
+              find
+                  .descendant(of: card, matching: find.byType(TextFormField))
+                  .first,
+              '12',
+            );
+          case 'hit points':
+            await tester.enterText(
+              find
+                  .descendant(of: card, matching: find.byType(TextFormField))
+                  .last,
+              '5',
+            );
+          case 'name':
+            await tester.enterText(
+              find.byKey(const ValueKey('combatant-name-field')),
+              'Captain',
+            );
+          case 'mask':
+            await tester.tap(find.byType(Checkbox).first);
+          case 'ally':
+            await tester.tap(
+              find.byKey(const ValueKey('combatant-ally-checkbox')),
+            );
+          case 'condition':
+            await tester.tap(find.text('Conditions'));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('Blinded'));
+        }
+        await tester.pump();
+        await tester.tap(find.text('Exit'));
+        await tester.pumpAndSettle();
+        expect(find.text('Exit without saving?'), findsOneWidget);
+      },
+      variant: TargetPlatformVariant.desktop(),
+    );
+  }
+
   testWidgets(
     'safe area only applies to the narrow combat layout',
     (tester) async {

@@ -3,6 +3,7 @@
 // Combatant hit points, conditions, and turn order are kept in page state and
 // persisted through the encounter writer when the encounter is saved.
 import 'dart:async';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dart:math' show min;
@@ -14,6 +15,8 @@ import 'package:gmdex/components/notes_drawer.dart';
 import 'package:gmdex/theme/apptheme.dart';
 import 'package:gmdex/pages/combat_page.dart';
 import 'package:gmdex/components/combatant_card.dart';
+import 'package:gmdex/components/difficulty_calculator.dart';
+import 'package:gmdex/components/confirm_exit_without_saving.dart';
 import 'package:gmdex/database/database.dart' hide CreatureSkills;
 import 'package:gmdex/database/database_initialize.dart';
 import 'package:gmdex/database/creature_mapper.dart';
@@ -29,9 +32,10 @@ import 'package:gmdex/platform/multiview_support.dart';
 
 /// Runs a new encounter model or a previously loaded encounter.
 class RunCombatPage extends StatefulWidget {
-  const RunCombatPage({super.key, this.encounter});
+  const RunCombatPage({super.key, this.encounter, this.readOnly = false});
 
   final Encounter? encounter;
+  final bool readOnly;
 
   @override
   State<RunCombatPage> createState() => _RunCombatPageState();
@@ -56,15 +60,25 @@ class _RunCombatPageState extends State<RunCombatPage> {
   PlayerRow? _selectedPlayer;
   Object? _selectionError;
   int? _playerInitiativeWindowId;
+  late List<Object?> _savedState;
+  List<PlayerRow>? _difficultyPlayers;
+  List<CreatureRow>? _difficultyCreatures;
+  Object? _difficultyError;
 
   @override
   void initState() {
     super.initState();
     _encounterNotesFocusNode.addListener(_onEncounterNotesFocusChanged);
     // Space advances the active turn unless focus is inside a text field.
-    HardwareKeyboard.instance.addHandler(_handleHardwareKey);
+    if (!widget.readOnly) {
+      HardwareKeyboard.instance.addHandler(_handleHardwareKey);
+    }
     _hasStarted = widget.encounter?.hasStarted ?? false;
-    _combatants = List.of(widget.encounter?.combatants ?? const []);
+    _combatants = widget.readOnly
+        ? (widget.encounter?.combatants ?? const <Combatant>[])
+              .map((combatant) => combatant.copy())
+              .toList()
+        : List.of(widget.encounter?.combatants ?? const []);
 
     // Sort highest initiative first.
     _sortCombatants();
@@ -101,11 +115,24 @@ class _RunCombatPageState extends State<RunCombatPage> {
         ? 0
         : _combatants.indexOf(activeCombatant);
 
-    _updateTurnFlags();
+    if (widget.readOnly) {
+      _loadDifficultyData();
+    } else {
+      _updateTurnFlags();
+    }
     _encounterNotesController = TextEditingController(
       text: widget.encounter?.encounterNotes ?? '',
     );
+    _savedState = _encounterState();
   }
+
+  List<Object?> _encounterState() => Encounter(
+    name: _encounterName,
+    currentTurnIndex: _currentTurnIndex,
+    combatants: _combatants,
+    encounterNotes: _encounterNotesController.text,
+    hasStarted: _hasStarted,
+  ).stateSnapshot;
 
   @override
   void dispose() {
@@ -113,8 +140,10 @@ class _RunCombatPageState extends State<RunCombatPage> {
       ..removeListener(_onEncounterNotesFocusChanged)
       ..dispose();
     unawaited(_closePlayerInitiativeWindow());
-    updatePlayerFacingCombat(const []);
-    HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
+    if (!widget.readOnly) {
+      updatePlayerFacingCombat(const []);
+      HardwareKeyboard.instance.removeHandler(_handleHardwareKey);
+    }
     _combatantListScrollController.dispose();
     _encounterNotesController.dispose();
     super.dispose();
@@ -122,6 +151,40 @@ class _RunCombatPageState extends State<RunCombatPage> {
 
   void _onEncounterNotesFocusChanged() {
     if (mounted) setState(() {});
+  }
+
+  Future<void> _loadDifficultyData() async {
+    try {
+      final players = await database.select(database.players).get();
+      final creatures = await database.select(database.creatures).get();
+      if (!mounted) return;
+      setState(() {
+        _difficultyPlayers = players;
+        _difficultyCreatures = creatures;
+      });
+    } catch (error) {
+      if (mounted) setState(() => _difficultyError = error);
+    }
+  }
+
+  Widget _difficultyCalculator() {
+    if (_difficultyError != null) {
+      return Center(
+        child: Text('Could not load difficulty: $_difficultyError'),
+      );
+    }
+    final players = _difficultyPlayers;
+    final creatures = _difficultyCreatures;
+    if (players == null || creatures == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return SingleChildScrollView(
+      child: EncounterDifficultyCalculator(
+        combatants: _combatants,
+        players: players,
+        creatures: creatures,
+      ),
+    );
   }
 
   void _deleteCombatant(Combatant combatant) {
@@ -353,7 +416,10 @@ class _RunCombatPageState extends State<RunCombatPage> {
       isCreature: !combatant.isPlayer,
       combatant: combatant,
       selected: _selectedCombatant == combatant,
-      isActiveTurn: index == _currentTurnIndex,
+      isActiveTurn: widget.readOnly
+          ? combatant.isTurn
+          : index == _currentTurnIndex,
+      readOnly: widget.readOnly,
       onTap: () => _selectCombatant(combatant, isWide),
       onDelete: () => _deleteCombatant(combatant),
       onCombatantChanged: _publishPlayerFacingCombat,
@@ -445,6 +511,7 @@ class _RunCombatPageState extends State<RunCombatPage> {
       return CreatureStatBlock(
         creature: creature,
         database: database,
+        printEnabled: false,
         onNotesPressed: isWide
             ? () => _scaffoldKey.currentState?.openEndDrawer()
             : null,
@@ -517,9 +584,16 @@ class _RunCombatPageState extends State<RunCombatPage> {
       encounterNotes: _encounterNotesController.text,
       hasStarted: _hasStarted,
     );
+    final savedState = _encounterState();
     try {
-      await saveEncounter(database, encounter, existingId: _encounterId);
+      final savedId = await saveEncounter(
+        database,
+        encounter,
+        existingId: _encounterId,
+      );
       if (!mounted) return;
+      _encounterId = savedId;
+      _savedState = savedState;
       if (!await _closePlayerInitiativeWindow() || !mounted) return;
       Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
     } catch (error) {
@@ -532,6 +606,9 @@ class _RunCombatPageState extends State<RunCombatPage> {
   }
 
   Future<void> _exitWithoutSaving() async {
+    if (!listEquals(_savedState, _encounterState())) {
+      if (!await confirmExitWithoutSaving(context) || !mounted) return;
+    }
     if (!await _closePlayerInitiativeWindow() || !mounted) return;
     Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
   }
@@ -544,6 +621,7 @@ class _RunCombatPageState extends State<RunCombatPage> {
     final result = await Navigator.of(context).push<int>(
       MaterialPageRoute<int>(
         builder: (_) => EncounterBuildPage(
+          editingRunningEncounter: true,
           encounter: Encounter(
             id: _encounterId,
             name: _encounterName,
@@ -584,6 +662,7 @@ class _RunCombatPageState extends State<RunCombatPage> {
         _selectedPlayer = null;
         _selectionError = null;
         _updateTurnFlags();
+        _savedState = _encounterState();
       });
     } catch (error) {
       if (mounted) {
@@ -612,15 +691,16 @@ class _RunCombatPageState extends State<RunCombatPage> {
             key: _scaffoldKey,
             appBar: AppBar(
               scrolledUnderElevation: 0,
-              automaticallyImplyLeading: false,
+              automaticallyImplyLeading: widget.readOnly,
               title: Text(_encounterName),
               actions: [
-                IconButton(
-                  tooltip: 'Sort by initiative',
-                  onPressed: _sortCombatantsByInitiative,
-                  icon: const Icon(Icons.sort),
-                ),
-                if (supportsMultiViewPlatform)
+                if (!widget.readOnly)
+                  IconButton(
+                    tooltip: 'Sort by initiative',
+                    onPressed: _sortCombatantsByInitiative,
+                    icon: const Icon(Icons.sort),
+                  ),
+                if (!widget.readOnly && supportsMultiViewPlatform)
                   IconButton(
                     onPressed: _openPlayerInitiative,
                     icon: const Icon(Icons.open_in_new),
@@ -638,6 +718,7 @@ class _RunCombatPageState extends State<RunCombatPage> {
                     initialValue: _selectedNotes,
                     maxWidth: min(constraints.maxWidth - 50, 500),
                     onSaved: _saveSelectedNotes,
+                    readOnly: widget.readOnly,
                   )
                 : NotesPageViewDrawer(
                     key: ValueKey(
@@ -653,6 +734,7 @@ class _RunCombatPageState extends State<RunCombatPage> {
                     initialValue: _selectedNotes,
                     maxWidth: min(constraints.maxWidth - 50, 500),
                     onSaved: _saveSelectedNotes,
+                    readOnly: widget.readOnly,
                   ),
             body: SafeArea(
               key: const ValueKey('combat-body-safe-area'),
@@ -730,10 +812,23 @@ class _RunCombatPageState extends State<RunCombatPage> {
                                     child: _EncounterNotesEditor(
                                       controller: _encounterNotesController,
                                       focusNode: _encounterNotesFocusNode,
+                                      readOnly: widget.readOnly,
                                     ),
                                   ),
                                 ),
-                                if (!notesKeyboardVisible) ...[
+                                if (widget.readOnly) ...[
+                                  const Divider(
+                                    color: AppColors.primary,
+                                    thickness: 1,
+                                  ),
+                                  Expanded(
+                                    flex: 6,
+                                    child: _difficultyCalculator(),
+                                  ),
+                                  const SizedBox(
+                                    height: AppSpacing.spacingLarge,
+                                  ),
+                                ] else if (!notesKeyboardVisible) ...[
                                   const Divider(
                                     color: AppColors.primary,
                                     thickness: 1,
@@ -875,16 +970,19 @@ class _EncounterNotesEditor extends StatelessWidget {
   const _EncounterNotesEditor({
     required this.controller,
     required this.focusNode,
+    required this.readOnly,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context) {
     return TextField(
       controller: controller,
       focusNode: focusNode,
+      readOnly: readOnly,
       expands: true,
       maxLines: null,
       textAlignVertical: TextAlignVertical.top,
@@ -954,7 +1052,10 @@ class _EncounterChoicePageState extends State<EncounterChoicePage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Cancel'),
+              child: Text(
+                'Cancel',
+                style: Theme.of(dialogContext).textTheme.bodyLarge,
+              ),
             ),
           ],
         ),
