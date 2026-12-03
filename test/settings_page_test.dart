@@ -6,10 +6,21 @@ import 'package:gmdex/pages/settings.dart';
 import 'package:gmdex/models/turn_highlight_preference.dart';
 
 void main() {
+  Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     selectedDifficultyCalculator.value = DifficultyCalculatorRuleset.dnd2014;
+    selectedStatblockPrintStyle.value = StatblockPrintStyle.gmdexPrintFriendly;
+    selectedStatblockPrintWidth.value = StatblockPrintWidth.full;
     await loadDifficultyCalculatorRuleset();
+    await loadStatblockPrintStyle();
+    await loadStatblockPrintWidth();
     await loadTurnHighlightPreference();
   });
 
@@ -51,6 +62,7 @@ void main() {
   ) async {
     await tester.pumpWidget(const MaterialApp(home: SettingsPage()));
 
+    await tapVisible(tester, find.text('Combat Options'));
     final fleeMortalsOption = find.textContaining('Flee Mortals');
     await tester.ensureVisible(fleeMortalsOption);
     await tester.pumpAndSettle();
@@ -77,6 +89,7 @@ void main() {
   ) async {
     await tester.pumpWidget(const MaterialApp(home: SettingsPage()));
 
+    await tapVisible(tester, find.text('Combat Options'));
     final fleeMortalsOption = find.textContaining('Flee Mortals');
     await tester.ensureVisible(fleeMortalsOption);
     await tester.pumpAndSettle();
@@ -97,6 +110,7 @@ void main() {
   ) async {
     await tester.pumpWidget(const MaterialApp(home: SettingsPage()));
 
+    await tapVisible(tester, find.text('Combat Options'));
     final toggle = find.byType(Switch);
     await tester.scrollUntilVisible(
       toggle,
@@ -116,9 +130,166 @@ void main() {
     );
   });
 
+  testWidgets('print style defaults to GMDex Print on first launch', (
+    tester,
+  ) async {
+    selectedStatblockPrintStyle.value = StatblockPrintStyle.decorative;
+    await loadStatblockPrintStyle();
+    await tester.pumpWidget(const MaterialApp(home: SettingsPage()));
+
+    await tapVisible(tester, find.text('Print Options'));
+    expect(
+      tester
+          .widget<SegmentedButton<StatblockPrintStyle>>(
+            find.byType(SegmentedButton<StatblockPrintStyle>),
+          )
+          .selected,
+      {StatblockPrintStyle.gmdexPrintFriendly},
+    );
+  });
+
+  testWidgets('print style selections are saved and restored', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: SettingsPage()));
+
+    await tapVisible(tester, find.text('Print Options'));
+    for (final (label, style) in [
+      ('Black & White', StatblockPrintStyle.blackAndWhite),
+      ('Decorative', StatblockPrintStyle.decorative),
+      ('GMDex Print', StatblockPrintStyle.gmdexPrintFriendly),
+    ]) {
+      await tapVisible(tester, find.text(label));
+      expect(selectedStatblockPrintStyle.value, style);
+      expect(
+        (await SharedPreferences.getInstance()).getString(
+          'statblockPrintStyle',
+        ),
+        style.name,
+      );
+
+      selectedStatblockPrintStyle.value =
+          style == StatblockPrintStyle.decorative
+          ? StatblockPrintStyle.gmdexPrintFriendly
+          : StatblockPrintStyle.decorative;
+      await loadStatblockPrintStyle();
+      await tester.pumpAndSettle();
+      expect(selectedStatblockPrintStyle.value, style);
+    }
+  });
+
+  testWidgets('print width defaults to Full and persists changes', (
+    tester,
+  ) async {
+    selectedStatblockPrintWidth.value = StatblockPrintWidth.narrow;
+    await loadStatblockPrintWidth();
+    await tester.pumpWidget(const MaterialApp(home: SettingsPage()));
+    await tapVisible(tester, find.text('Print Options'));
+
+    expect(
+      tester
+          .widget<SegmentedButton<StatblockPrintWidth>>(
+            find.byType(SegmentedButton<StatblockPrintWidth>),
+          )
+          .selected,
+      {StatblockPrintWidth.full},
+    );
+
+    for (final (label, width) in [
+      ('Narrow', StatblockPrintWidth.narrow),
+      ('Half', StatblockPrintWidth.half),
+      ('Full', StatblockPrintWidth.full),
+    ]) {
+      await tapVisible(tester, find.text(label));
+      expect(selectedStatblockPrintWidth.value, width);
+      expect(
+        (await SharedPreferences.getInstance()).getString(
+          'statblockPrintWidth',
+        ),
+        width.name,
+      );
+      selectedStatblockPrintWidth.value = width == StatblockPrintWidth.narrow
+          ? StatblockPrintWidth.full
+          : StatblockPrintWidth.narrow;
+      await loadStatblockPrintWidth();
+      await tester.pumpAndSettle();
+      expect(selectedStatblockPrintWidth.value, width);
+    }
+  });
+
+  testWidgets('settings sections collapse independently and retain state', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: SettingsPage()));
+
+    final sections = {
+      'Database': 'Import Bestiary',
+      'Combat Options': 'Turn Highlighter',
+      'Print Options': 'Default Style',
+    };
+    for (final section in sections.entries) {
+      expect(find.text(section.value), findsNothing);
+      await tapVisible(tester, find.text(section.key));
+      expect(find.text(section.value), findsOneWidget);
+    }
+
+    await tapVisible(tester, find.byType(Switch));
+    await tapVisible(tester, find.textContaining('Flee Mortals'));
+    await tapVisible(tester, find.text('Black & White'));
+
+    for (final section in sections.entries) {
+      final child = find.text(section.value, skipOffstage: false);
+      final element = tester.element(child);
+
+      await tapVisible(tester, find.text(section.key));
+      expect(find.text(section.value), findsNothing);
+      expect(tester.element(child), same(element));
+      for (final other in sections.entries.where((e) => e.key != section.key)) {
+        expect(find.text(other.key), findsOneWidget);
+        expect(find.text(other.value), findsOneWidget);
+      }
+
+      await tapVisible(tester, find.text(section.key));
+      expect(find.text(section.value), findsOneWidget);
+      expect(tester.element(child), same(element));
+    }
+
+    expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+    expect(
+      selectedDifficultyCalculator.value,
+      DifficultyCalculatorRuleset.fleeMortals,
+    );
+    expect(
+      selectedStatblockPrintStyle.value,
+      StatblockPrintStyle.blackAndWhite,
+    );
+    expect(
+      tester
+          .widget<SegmentedButton<DifficultyCalculatorRuleset>>(
+            find.byType(SegmentedButton<DifficultyCalculatorRuleset>),
+          )
+          .selected,
+      {DifficultyCalculatorRuleset.fleeMortals},
+    );
+    expect(
+      tester
+          .widget<SegmentedButton<StatblockPrintStyle>>(
+            find.byType(SegmentedButton<StatblockPrintStyle>),
+          )
+          .selected,
+      {StatblockPrintStyle.blackAndWhite},
+    );
+    for (final section in sections.entries) {
+      await tapVisible(tester, find.text(section.key));
+    }
+    for (final section in sections.entries) {
+      expect(find.text(section.value), findsNothing);
+    }
+    expect(find.text('About GMDex'), findsOneWidget);
+  });
+
   testWidgets('clearing database data asks for confirmation', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: SettingsPage()));
 
+    await tapVisible(tester, find.text('Database'));
     final clearButton = find.text('Clear Database Data');
     await tester.ensureVisible(clearButton);
     await tester.pumpAndSettle();

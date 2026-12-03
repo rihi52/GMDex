@@ -445,6 +445,7 @@ class _RunCombatPageState extends State<RunCombatPage> {
       return CreatureStatBlock(
         creature: creature,
         database: database,
+        printEnabled: false,
         onNotesPressed: isWide
             ? () => _scaffoldKey.currentState?.openEndDrawer()
             : null,

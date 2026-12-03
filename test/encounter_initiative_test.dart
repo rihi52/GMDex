@@ -42,6 +42,46 @@ void main() {
     await db.close();
   });
 
+  for (final width in [400.0, 1200.0]) {
+    testWidgets('combat statblock disables printing at width $width', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RunCombatPage(
+            encounter: Encounter(
+              name: 'Test',
+              currentTurnIndex: 0,
+              combatants: [
+                Combatant(
+                  name: 'Goblin',
+                  isPlayer: false,
+                  maxHitPoints: 10,
+                  initiative: 10,
+                  quantity: 1,
+                  creatureId: creatureId,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      final card = find.byType(RunCombatantCard);
+      tester.widget<RunCombatantCard>(card).onTap!();
+      await tester.pumpAndSettle();
+
+      final printButton = find.widgetWithText(ElevatedButton, 'Print');
+      expect(printButton, findsOneWidget);
+      expect(tester.widget<ElevatedButton>(printButton).onPressed, isNull);
+    });
+  }
+
   testWidgets('entered initiative survives saving, reopening, and starting', (
     tester,
   ) async {

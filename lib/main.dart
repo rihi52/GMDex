@@ -13,6 +13,7 @@ import 'package:gmdex/pages/settings.dart' show SettingsPage;
 import 'package:gmdex/theme/apptheme.dart';
 import 'package:gmdex/database/database_initialize.dart';
 import 'package:gmdex/models/difficulty_calculator_ruleset.dart';
+import 'package:gmdex/models/statblock_print_style.dart';
 import 'package:gmdex/models/turn_highlight_preference.dart';
 import 'package:gmdex/pages/player_face_combat.dart';
 import 'package:gmdex/platform/multiview_app.dart';
@@ -24,6 +25,8 @@ void main(List<String> args) async {
 
   await initializeDatabase();
   await loadDifficultyCalculatorRuleset();
+  await loadStatblockPrintStyle();
+  await loadStatblockPrintWidth();
   await loadTurnHighlightPreference();
 
   runGmdexApp(home: (_, _) => const MyApp(), fallback: const MyApp());

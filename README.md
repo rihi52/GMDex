@@ -82,6 +82,32 @@ My testing has been on Ubuntu 24.04.5 LTS
 
 Instructions to come pending me gaining access to a Mac device
 
+### Build from source
+
+Install the [Flutter SDK](https://docs.flutter.dev/get-started/install) (Flutter 3.38.2 or newer) and the native tools required for your target platform. Check your setup with `flutter doctor`.
+
+```sh
+git clone https://github.com/rihi52/GMDex.git
+cd GMDex
+flutter pub get
+dart run build_runner build --delete-conflicting-outputs
+```
+
+Build a release version for your platform:
+
+```sh
+flutter build apk --release       # Android
+flutter build windows --release   # Windows
+flutter build linux --release     # Linux
+flutter build macos --release     # macOS
+```
+
+The build output is placed in the `build/` directory. Each target requires its platform's development tools; for example, Windows builds require Visual Studio with the Desktop development with C++ workload.
+
+## Statblock printing
+
+In Settings under **Print Options**, choose a default style and width. **Narrow** uses one-third of the selected paper's width and reduces font sizes by two points, **Half** uses one-half, and **Full** uses the normal printable layout. Narrow and Half are left-aligned.
+
 ## Database backups
 
 Use **Export Entire Database** in Settings to create a portable JSON backup named with its export date (`YYYYMMDD`), and **Import Entire Database** to replace the current local data from that backup. The backup includes players, creatures, encounters, notes, and all related records. Importing replaces all current database records; export a backup before importing if you may need to restore them. If a backup's export time is older than the current database snapshot time, the app displays both times and asks for confirmation before replacing data.

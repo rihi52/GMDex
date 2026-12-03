@@ -9,6 +9,7 @@ import 'package:gmdex/components/responsive_layout.dart';
 class AppColors {
   /// Brand and surface colors used throughout the dark theme.
   static const Color primary = Color.fromARGB(255, 68, 22, 148);
+  static const Color print = Color.fromARGB(255, 64, 17, 145);
   static const Color background = Color.fromARGB(255, 24, 24, 24);
   static const Color accent = Color.fromARGB(255, 101, 39, 207);
   static const Color appBlack = Colors.black;
