@@ -53,6 +53,8 @@ GMDex is a tool to help GM's of Dungeons and Dragons 5th Edition manage their ta
 
 ## Install and Update
 
+Download from the [releases](https://github.com/rihi52/GMDex/releases) section and follow the directions for your device below.
+
 ### Android
 
  1. Download GMDex_vX_X_X.apk
