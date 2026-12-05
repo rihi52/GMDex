@@ -108,6 +108,10 @@ The build output is placed in the `build/` directory. Each target requires its p
 
 In Settings under **Print Options**, choose a default style and width. **Narrow** uses one-third of the selected paper's width and reduces font sizes by two points, **Half** uses one-half, and **Full** uses the normal printable layout. Narrow and Half are left-aligned.
 
+The section dividers and the ornaments at the top and bottom of each page scale proportionally to the selected width and print in black in the black-and-white style.
+
+In the bestiary, enable **Select** to choose multiple creatures. Review the selection beside the list (or using the review button on smaller screens), then use **Print** to print them together. Each creature starts on a new page; selections remain when searching or filtering and are cleared when select mode is turned off.
+
 ## Database backups
 
 Use **Export Entire Database** in Settings to create a portable JSON backup named with its export date (`YYYYMMDD`), and **Import Entire Database** to replace the current local data from that backup. The backup includes players, creatures, encounters, notes, and all related records. Importing replaces all current database records; export a backup before importing if you may need to restore them. If a backup's export time is older than the current database snapshot time, the app displays both times and asks for confirmation before replacing data.

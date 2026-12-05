@@ -13,6 +13,9 @@ import 'package:pdf/widgets.dart' as pw;
 /// Set this to an asset path after adding the image to pubspec.yaml.
 const String decorativeStatblockBackgroundAssetPath =
     'assets/wooden-floor-background.jpg';
+const String dividerStatblock = 'assets/divider.svg';
+const String printTop = 'assets/printTop.svg';
+const String printBottom = 'assets/printBottom.svg';
 
 // Metamorphous has no bold font file; a thin outline gives it a bold weight.
 const double _boldTextStrokeWidth = 0.0625;
@@ -56,7 +59,22 @@ Future<Uint8List> buildCreatureStatblockPdf(
   PdfPageFormat pageFormat, {
   StatblockPrintStyle style = StatblockPrintStyle.gmdexPrintFriendly,
   StatblockPrintWidth width = StatblockPrintWidth.full,
+}) => buildCreatureStatblocksPdf(
+  [creature],
+  pageFormat,
+  style: style,
+  width: width,
+);
+
+Future<Uint8List> buildCreatureStatblocksPdf(
+  List<Creature> creatures,
+  PdfPageFormat pageFormat, {
+  StatblockPrintStyle style = StatblockPrintStyle.gmdexPrintFriendly,
+  StatblockPrintWidth width = StatblockPrintWidth.full,
 }) async {
+  if (creatures.isEmpty) {
+    throw ArgumentError.value(creatures, 'creatures', 'Must not be empty');
+  }
   const pageMargin = 36.0;
   final desiredWidth = switch (width) {
     StatblockPrintWidth.narrow => pageFormat.width / 3,
@@ -76,12 +94,17 @@ Future<Uint8List> buildCreatureStatblockPdf(
     );
     backgroundBytes = background.buffer.asUint8List();
   }
+  final dividerSvg = await rootBundle.loadString(dividerStatblock);
+  final topSvg = await rootBundle.loadString(printTop);
+  final bottomSvg = await rootBundle.loadString(printBottom);
 
   final font = pw.Font.ttf(
     await rootBundle.load('assets/google_fonts/Metamorphous-Regular.ttf'),
   );
   final document = pw.Document(
-    title: '${creature.name}.pdf',
+    title: creatures.length == 1
+        ? '${creatures.single.name}.pdf'
+        : 'Creature statblocks.pdf',
     theme: pw.ThemeData.withFont(
       base: font,
       bold: font,
@@ -89,6 +112,39 @@ Future<Uint8List> buildCreatureStatblockPdf(
       boldItalic: font,
     ),
   );
+  for (final creature in creatures) {
+    _addCreatureStatblockPages(
+      document,
+      creature,
+      pageFormat,
+      style: style,
+      width: width,
+      leftMargin: leftMargin,
+      rightMargin: rightMargin,
+      pageMargin: pageMargin,
+      backgroundBytes: backgroundBytes,
+      dividerSvg: dividerSvg,
+      topSvg: topSvg,
+      bottomSvg: bottomSvg,
+    );
+  }
+  return document.save();
+}
+
+void _addCreatureStatblockPages(
+  pw.Document document,
+  Creature creature,
+  PdfPageFormat pageFormat, {
+  required StatblockPrintStyle style,
+  required StatblockPrintWidth width,
+  required double leftMargin,
+  required double rightMargin,
+  required double pageMargin,
+  required Uint8List? backgroundBytes,
+  required String dividerSvg,
+  required String topSvg,
+  required String bottomSvg,
+}) {
   final textColor = style == StatblockPrintStyle.blackAndWhite
       ? PdfColors.black
       : null;
@@ -132,19 +188,30 @@ Future<Uint8List> buildCreatureStatblockPdf(
     );
   }
 
+  pw.Widget ornament(String svg) => pw.SvgImage(
+    svg: svg,
+    width: double.infinity,
+    // Let contain derive the height from the SVG's viewBox and available width.
+    height: double.infinity,
+    fit: pw.BoxFit.contain,
+    colorFilter: dividerColor,
+  );
   pw.Widget section(String title) => pw.Container(
     width: double.infinity,
     margin: const pw.EdgeInsets.only(top: 8, bottom: 5),
-    padding: const pw.EdgeInsets.only(bottom: 3),
-    decoration: pw.BoxDecoration(
-      border: pw.Border(bottom: pw.BorderSide(color: dividerColor, width: 1)),
+    child: pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        _PrintText(title, style: sectionStyle),
+        pw.SizedBox(height: 3),
+        ornament(dividerSvg),
+      ],
     ),
-    child: _PrintText(title, style: sectionStyle),
   );
   pw.Widget separator() => pw.Container(
     width: double.infinity,
     margin: const pw.EdgeInsets.only(top: 8, bottom: 5),
-    child: pw.Container(height: 1, color: dividerColor),
+    child: ornament(dividerSvg),
   );
 
   final abilityScores = <(String, int, int)>[
@@ -236,15 +303,16 @@ Future<Uint8List> buildCreatureStatblockPdf(
     pw.Container(
       width: double.infinity,
       margin: const pw.EdgeInsets.only(top: 4, bottom: 7),
-      padding: const pw.EdgeInsets.only(bottom: 5),
-      decoration: pw.BoxDecoration(
-        border: pw.Border(
-          bottom: pw.BorderSide(color: dividerColor, width: 1.5),
-        ),
-      ),
-      child: _PrintText(
-        '${creature.size ?? ''} ${creature.type ?? ''}, ${creature.alignment ?? ''}',
-        style: subtitleStyle,
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          _PrintText(
+            '${creature.size ?? ''} ${creature.type ?? ''}, ${creature.alignment ?? ''}',
+            style: subtitleStyle,
+          ),
+          pw.SizedBox(height: 5),
+          ornament(dividerSvg),
+        ],
       ),
     ),
     detail(
@@ -384,13 +452,20 @@ Future<Uint8List> buildCreatureStatblockPdf(
             : (_) => pw.FullPage(
                 ignoreMargins: true,
                 child: pw.Image(
-                  pw.MemoryImage(backgroundBytes!),
+                  pw.MemoryImage(backgroundBytes),
                   fit: pw.BoxFit.cover,
                 ),
               ),
       ),
+      header: (_) => pw.Padding(
+        padding: const pw.EdgeInsets.only(bottom: 7),
+        child: ornament(topSvg),
+      ),
+      footer: (_) => pw.Padding(
+        padding: const pw.EdgeInsets.only(top: 7),
+        child: ornament(bottomSvg),
+      ),
       build: (_) => content,
     ),
   );
-  return document.save();
 }

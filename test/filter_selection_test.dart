@@ -1,5 +1,9 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gmdex/components/creature_card.dart';
@@ -9,6 +13,10 @@ import 'package:gmdex/database/database_initialize.dart';
 import 'package:gmdex/pages/combat_page.dart';
 import 'package:gmdex/pages/creatures_page.dart';
 import 'package:gmdex/pages/spells_page.dart';
+import 'package:gmdex/models/statblock_print_style.dart';
+import 'package:pdf/pdf.dart';
+import 'package:printing/printing.dart';
+import 'package:printing/src/interface.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -250,6 +258,141 @@ void main() {
       expect(_creatureNames(tester), contains('Gamma Fiend'));
     });
   }
+
+  testWidgets('batch selection survives search and filters and can be cleared', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final oldPlatform = PrintingPlatform.instance;
+    final printing = _TestPrintingPlatform();
+    PrintingPlatform.instance = printing;
+    addTearDown(() => PrintingPlatform.instance = oldPlatform);
+    final oldWidth = selectedStatblockPrintWidth.value;
+    selectedStatblockPrintWidth.value = StatblockPrintWidth.narrow;
+    addTearDown(() => selectedStatblockPrintWidth.value = oldWidth);
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const MaterialApp(home: BrowseCreatureWidget()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
+    expect(find.text('0 selected'), findsOneWidget);
+    expect(
+      tester
+          .widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Print'))
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(find.text('Alpha Beast').first);
+    await tester.tap(find.text('Beta Dragon').first);
+    await tester.pumpAndSettle();
+    expect(find.text('2 selected'), findsOneWidget);
+    expect(
+      tester
+          .widgetList<CreatureCard>(find.byType(CreatureCard))
+          .where((card) => card.name == 'Alpha Beast')
+          .every((card) => card.selected),
+      isTrue,
+    );
+    expect(
+      tester
+          .widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Print'))
+          .onPressed,
+      isNotNull,
+    );
+
+    await tester.enterText(find.byType(SearchBar), 'Gamma');
+    await tester.pumpAndSettle();
+    expect(find.text('2 selected'), findsOneWidget);
+    expect(find.text('Alpha Beast'), findsOneWidget);
+    await tester.enterText(find.byType(SearchBar), '');
+    await tester.tap(find.byTooltip('Filters'));
+    await tester.pumpAndSettle();
+    await _tapChip(tester, 'Fiend');
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 selected'), findsOneWidget);
+    expect(find.text('Alpha Beast'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Print'));
+    await tester.pumpAndSettle();
+    expect(printing.calls, 1);
+    expect(printing.name, 'Creature statblocks.pdf');
+    expect(printing.pdf, isNotNull);
+    final bytes = printing.pdf!;
+    expect(
+      RegExp(r'/Type\s*/Page\b').allMatches(latin1.decode(bytes)).length,
+      2,
+    );
+    final raw = latin1.decode(bytes);
+    final streams = RegExp(
+      r'<<[^>]*\/Filter\s*\/FlateDecode[^>]*\/Length\s+(\d+)[^>]*>>\s*stream\r?\n',
+    ).allMatches(raw);
+    final content = streams
+        .map((match) {
+          final length = int.parse(match[1]!);
+          return latin1.decode(
+            zlib.decode(bytes.sublist(match.end, match.end + length)),
+          );
+        })
+        .join('\n');
+    expect(
+      RegExp(r'[-0-9.]+ [-0-9.]+ ([0-9.]+) 1 re\b')
+          .allMatches(content)
+          .any(
+            (match) =>
+                (double.parse(match[1]!) - PdfPageFormat.a4.width / 3).abs() <
+                0.01,
+          ),
+      isTrue,
+    );
+
+    await tester.tap(find.text('Clear'));
+    await tester.pumpAndSettle();
+    expect(find.text('0 selected'), findsOneWidget);
+    await tester.tap(find.text('Gamma Fiend'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    expect(find.text('0 selected'), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('narrow screens review and remove selected creatures', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const MaterialApp(home: BrowseCreatureWidget()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alpha Beast'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Review selected creatures'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+    expect(find.widgetWithText(ElevatedButton, 'Print'), findsOneWidget);
+    await tester.tap(find.text('Alpha Beast').last);
+    await tester.pumpAndSettle();
+    expect(find.text('0 selected'), findsOneWidget);
+    expect(
+      tester
+          .widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Print'))
+          .onPressed,
+      isNull,
+    );
+  });
 }
 
 Future<void> _tapChip(WidgetTester tester, String label) async {
@@ -274,3 +417,29 @@ Iterable<String> _spellNames(WidgetTester tester) => tester
 Iterable<String> _creatureNames(WidgetTester tester) => tester
     .widgetList<CreatureCard>(find.byType(CreatureCard))
     .map((card) => card.name);
+
+class _TestPrintingPlatform extends PrintingPlatform {
+  int calls = 0;
+  String? name;
+  Uint8List? pdf;
+
+  @override
+  Future<bool> layoutPdf(
+    Printer? printer,
+    LayoutCallback onLayout,
+    String name,
+    PdfPageFormat format,
+    bool dynamicLayout,
+    bool usePrinterSettings,
+    OutputType outputType,
+    bool forceCustomPrintPaper,
+  ) async {
+    calls++;
+    this.name = name;
+    pdf = await onLayout(PdfPageFormat.a4);
+    return true;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
