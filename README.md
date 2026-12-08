@@ -185,10 +185,9 @@ Spell import files need to be JSON objects with a top-level `spell` array. Each 
 
 See [spell-template.json](spell-template.json) for an editable example in the same format as [spells-srd.json](assets/spells-srd.json). Replace the example values and add or remove optional fields as needed, or add more spell objects to the `spell` array.
 
-## Roadmap
+## AI Disclosure
 
-- Possibly allow user specified location for database syncing across platforms
-  - Right now you have to export your entire database and move that across platforms manually and import it
+AI was used in learning Dart\Flutter and to help code the backend (database and read\write functionality).
 
 ### SRD License Information
 
