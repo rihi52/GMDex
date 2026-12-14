@@ -16,6 +16,7 @@ import 'package:gmdex/database/spell_writer.dart';
 import 'package:gmdex/models/spell.dart' show spellIsRitual, spellSchoolName;
 import 'package:gmdex/models/spell_draft.dart';
 import 'package:gmdex/theme/apptheme.dart';
+import 'package:gmdex/session_state.dart';
 
 class SpellsPage extends StatefulWidget {
   const SpellsPage({super.key});
@@ -42,18 +43,20 @@ class _SpellsPageState extends State<SpellsPage> {
             })
           : null,
       items: [
-        NavigationSidebarItem(
-          title: 'Home',
-          onTap: () {
-            setState(() {
-              _spellToCopy = null;
-              _isEditing = false;
-            });
-            Navigator.of(
-              context,
-            ).pushNamedAndRemoveUntil('/home', (route) => false);
-          },
-        ),
+        if (!isSession)
+          NavigationSidebarItem(
+            title: 'Home',
+            onTap: () {
+              setState(() {
+                _spellToCopy = null;
+                _isEditing = false;
+              });
+              Navigator.of(context).pushNamedAndRemoveUntil(
+                isSession ? '/session' : '/home',
+                (route) => false,
+              );
+            },
+          ),
         NavigationSidebarItem(
           title: 'Browse',
           selected: _selectedIndex == 0,
@@ -69,18 +72,21 @@ class _SpellsPageState extends State<SpellsPage> {
           onTap: () => setState(() => _selectedIndex = 1),
           showDividerAfter: true,
         ),
-        NavigationSidebarItem(
-          title: 'Players',
-          onTap: () => Navigator.pushNamed(context, '/players'),
-        ),
-        NavigationSidebarItem(
-          title: 'Bestiary',
-          onTap: () => Navigator.pushNamed(context, '/creatures'),
-        ),
-        NavigationSidebarItem(
-          title: 'Encounters',
-          onTap: () => Navigator.pushNamed(context, '/encounters'),
-        ),
+        if (!isSession)
+          NavigationSidebarItem(
+            title: 'Players',
+            onTap: () => Navigator.pushNamed(context, '/players'),
+          ),
+        if (!isSession)
+          NavigationSidebarItem(
+            title: 'Bestiary',
+            onTap: () => Navigator.pushNamed(context, '/creatures'),
+          ),
+        if (!isSession)
+          NavigationSidebarItem(
+            title: 'Encounters',
+            onTap: () => Navigator.pushNamed(context, '/encounters'),
+          ),
       ],
       body: _selectedIndex == 0
           ? BrowseSpellsWidget(
@@ -373,7 +379,10 @@ class _BrowseSpellsWidgetState extends State<BrowseSpellsWidget> {
                   ),
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text('Ritual only', style: Theme.of(context).textTheme.bodyMedium),
+                    title: Text(
+                      'Ritual only',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
                     value: ritual,
                     onChanged: (value) =>
                         setLocal(() => ritual = value ?? false),
@@ -585,7 +594,10 @@ class _BrowseSpellsWidgetState extends State<BrowseSpellsWidget> {
               ? NotesDrawer(
                   key: ValueKey('${selectedSpell.id}:${selectedSpell.notes}'),
                   initialValue: selectedSpell.notes ?? '',
-                  maxWidth: min(constraints.maxWidth - 50, 500),
+                  maxWidth: ResponsiveLayout.drawerWidth(
+                    constraints.maxWidth,
+                    desktopWidth: min(constraints.maxWidth - 50, 500),
+                  ),
                   onSaved: (value) => _saveNotes(selectedSpell, value),
                 )
               : NotesPageViewDrawer(
@@ -605,7 +617,10 @@ class _BrowseSpellsWidgetState extends State<BrowseSpellsWidget> {
                     ),
                   ),
                   initialValue: selectedSpell.notes ?? '',
-                  maxWidth: min(constraints.maxWidth - 50, 500),
+                  maxWidth: ResponsiveLayout.drawerWidth(
+                    constraints.maxWidth,
+                    desktopWidth: min(constraints.maxWidth - 50, 500),
+                  ),
                   onSaved: (value) => _saveNotes(selectedSpell, value),
                 ),
           body: Padding(

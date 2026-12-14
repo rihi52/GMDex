@@ -21,6 +21,7 @@ import 'package:gmdex/database/creature_writer.dart';
 import 'package:gmdex/database/notes_writer.dart';
 import 'package:gmdex/database/database_initialize.dart';
 import 'package:gmdex/models/statblock_print_style.dart';
+import 'package:gmdex/session_state.dart';
 
 /// Creature browsing, bestiary import, notes, and stat-block editing workflows.
 class CreaturesPage extends StatefulWidget {
@@ -52,18 +53,20 @@ class _CreaturesPageState extends State<CreaturesPage> {
           : null,
       onSettingsReturned: _refreshAfterSettings,
       items: [
-        NavigationSidebarItem(
-          title: 'Home',
-          onTap: () {
-            setState(() {
-              _creatureToCopy = null;
-              _isEditing = false;
-            });
-            Navigator.of(
-              context,
-            ).pushNamedAndRemoveUntil('/home', (route) => false);
-          },
-        ),
+        if (!isSession)
+          NavigationSidebarItem(
+            title: 'Home',
+            onTap: () {
+              setState(() {
+                _creatureToCopy = null;
+                _isEditing = false;
+              });
+              Navigator.of(context).pushNamedAndRemoveUntil(
+                isSession ? '/session' : '/home',
+                (route) => false,
+              );
+            },
+          ),
         NavigationSidebarItem(
           title: 'Browse',
           selected: _selectedIndex == 0,
@@ -81,22 +84,25 @@ class _CreaturesPageState extends State<CreaturesPage> {
           onTap: () => setState(() => _selectedIndex = 1),
           showDividerAfter: true,
         ),
-        NavigationSidebarItem(
-          title: 'Encounters',
-          onTap: () {
-            Navigator.pushNamed(context, '/encounters');
-          },
-        ),
-        NavigationSidebarItem(
-          title: 'Players',
-          onTap: () {
-            Navigator.pushNamed(context, '/players');
-          },
-        ),
-        NavigationSidebarItem(
-          title: 'Spells',
-          onTap: () => Navigator.pushNamed(context, '/spells'),
-        ),
+        if (!isSession)
+          NavigationSidebarItem(
+            title: 'Encounters',
+            onTap: () {
+              Navigator.pushNamed(context, '/encounters');
+            },
+          ),
+        if (!isSession)
+          NavigationSidebarItem(
+            title: 'Players',
+            onTap: () {
+              Navigator.pushNamed(context, '/players');
+            },
+          ),
+        if (!isSession)
+          NavigationSidebarItem(
+            title: 'Spells',
+            onTap: () => Navigator.pushNamed(context, '/spells'),
+          ),
       ],
       body: _buildContent(),
     );
@@ -323,15 +329,20 @@ class _BrowseCreatureWidgetState extends State<BrowseCreatureWidget> {
                   itemCount: rows.length,
                   itemBuilder: (context, index) {
                     final row = rows[index];
-                    return Padding(padding: EdgeInsetsGeometry.symmetric( horizontal: AppSpacing.spacingMedium), child: CreatureCard(
-                      name: row.name,
-                      type: row.type ?? '',
-                      size: row.size ?? '',
-                      cr: row.challengeRating ?? '0',
-                      source: row.source,
-                      selected: true,
-                      onTap: () => _toggleBatchSelection(row.id),
-                    ),);
+                    return Padding(
+                      padding: EdgeInsetsGeometry.symmetric(
+                        horizontal: AppSpacing.spacingMedium,
+                      ),
+                      child: CreatureCard(
+                        name: row.name,
+                        type: row.type ?? '',
+                        size: row.size ?? '',
+                        cr: row.challengeRating ?? '0',
+                        source: row.source,
+                        selected: true,
+                        onTap: () => _toggleBatchSelection(row.id),
+                      ),
+                    );
                   },
                 ),
         ),
@@ -828,7 +839,10 @@ class _BrowseCreatureWidgetState extends State<BrowseCreatureWidget> {
           ),
           endDrawer: _selectMode && !isWide
               ? Drawer(
-                  width: min(constraints.maxWidth - 50, 500),
+                  width: ResponsiveLayout.drawerWidth(
+                    constraints.maxWidth,
+                    desktopWidth: min(constraints.maxWidth - 50, 500),
+                  ),
                   child: SafeArea(child: _selectionPanel()),
                 )
               : _selectMode || _selectedCreature == null
@@ -839,7 +853,10 @@ class _BrowseCreatureWidgetState extends State<BrowseCreatureWidget> {
                     '${_selectedCreature!.id}:${_selectedCreature!.notes}',
                   ),
                   initialValue: _selectedCreature!.notes ?? '',
-                  maxWidth: min(constraints.maxWidth - 50, 500),
+                  maxWidth: ResponsiveLayout.drawerWidth(
+                    constraints.maxWidth,
+                    desktopWidth: min(constraints.maxWidth - 50, 500),
+                  ),
                   onSaved: _saveNotesSection,
                 )
               : NotesPageViewDrawer(
@@ -859,7 +876,10 @@ class _BrowseCreatureWidgetState extends State<BrowseCreatureWidget> {
                     onDeletePressed: _confirmDeleteSelectedCreature,
                   ),
                   initialValue: _selectedCreature!.notes ?? '',
-                  maxWidth: min(constraints.maxWidth - 50, 500),
+                  maxWidth: ResponsiveLayout.drawerWidth(
+                    constraints.maxWidth,
+                    desktopWidth: min(constraints.maxWidth - 50, 500),
+                  ),
                   onSaved: _saveNotesSection,
                 ),
           body: Padding(

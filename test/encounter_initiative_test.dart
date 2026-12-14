@@ -50,6 +50,63 @@ void main() {
   });
 
   for (final layout in [
+    (width: 400.0, platform: TargetPlatform.android, drawer: 320.0, menu: 320.0),
+    (width: 700.0, platform: TargetPlatform.android, drawer: 560.0, menu: 560.0),
+    (width: 600.0, platform: TargetPlatform.windows, drawer: 380.0, menu: 300.0),
+  ]) {
+    testWidgets(
+      'builder drawers use the expected width at ${layout.width} on ${layout.platform}',
+      (tester) async {
+        tester.view.physicalSize = Size(layout.width, 1000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          const MaterialApp(home: EncounterBuildPage()),
+        );
+        await tester.pumpAndSettle();
+
+        for (final tooltip in ['Players', 'Bestiary']) {
+          await tester.tap(find.byTooltip(tooltip));
+          await tester.pumpAndSettle();
+          expect(tester.getSize(find.byType(Drawer)).width, layout.drawer);
+          await tester.tapAt(
+            Offset(tooltip == 'Players' ? layout.width - 5 : 5, 500),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        await tester.tap(find.byTooltip('Open menu'));
+        await tester.pumpAndSettle();
+        expect(tester.getSize(find.byType(Drawer)).width, layout.menu);
+      },
+      variant: TargetPlatformVariant({layout.platform}),
+    );
+  }
+
+  testWidgets('builder menu uses its available width in a constrained layout', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Center(
+          child: SizedBox(width: 400, child: EncounterBuildPage()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Open menu'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(Drawer)).width, 320);
+  }, variant: TargetPlatformVariant({TargetPlatform.android}));
+
+  for (final layout in [
     (width: 1600.0, platform: TargetPlatform.windows, name: 'wide'),
     (width: 600.0, platform: TargetPlatform.windows, name: 'narrow'),
     (width: 400.0, platform: TargetPlatform.android, name: 'mobile'),
@@ -561,7 +618,11 @@ void main() {
       final encounter = (await loadEncounter(db, id))!;
       final combatant = encounter.combatants.single;
       await _openBuilder(tester, () => encounter, isCopy: isCopy);
+      await tester.tap(find.byTooltip('Encounter actions'));
+      await tester.pumpAndSettle();
       expect(find.text('Start'), findsOneWidget);
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip('Open menu'));
       await tester.pumpAndSettle();
@@ -611,8 +672,13 @@ void main() {
         );
         await tester.tap(find.text('Edit'));
         await tester.pumpAndSettle();
-        expect(find.text('Save'), findsOneWidget);
-        expect(find.text('Start'), findsNothing);
+        if (width == 400.0) {
+          expect(find.byTooltip('Save Encounter'), findsOneWidget);
+          expect(find.byTooltip('Start Encounter'), findsNothing);
+        } else {
+          expect(find.text('Save'), findsOneWidget);
+          expect(find.text('Start'), findsNothing);
+        }
 
         await tester.tap(find.byTooltip('Open menu'));
         await tester.pumpAndSettle();
@@ -900,7 +966,7 @@ void main() {
     await _openBuilder(tester, () => encounter);
     await _enterInitiative(tester, 'Player 0', '17');
     await _enterInitiative(tester, 'Goblin', '11');
-    await tester.tap(find.text('Save'));
+    await _tapMobileBuilderAction(tester, 'Save');
     await tester.pumpAndSettle();
 
     final saved = await db.select(db.encounters).getSingle();
@@ -909,7 +975,7 @@ void main() {
 
     await tester.tap(find.text('Open builder'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Start'));
+    await _tapMobileBuilderAction(tester, 'Start');
     await tester.pumpAndSettle();
     final started = tester.widget<RunCombatPage>(find.byType(RunCombatPage));
     expect(_initiatives(started.encounter!), {'Player 0': 17, 'Goblin': 11});
@@ -1223,7 +1289,7 @@ void main() {
   );
 
   testWidgets(
-    'wide builder does not expose the roll button',
+    'wide builder exposes the roll button',
     (tester) async {
       tester.view.physicalSize = const Size(1200, 1000);
       tester.view.devicePixelRatio = 1;
@@ -1241,7 +1307,11 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Roll Initiative'), findsNothing);
+      final roll = find.byWidgetPredicate(
+        (widget) => widget is IconButton && widget.tooltip == 'Roll Initiative',
+      );
+      expect(roll, findsOneWidget);
+      expect(tester.widget<IconButton>(roll).onPressed, isNotNull);
     },
     variant: TargetPlatformVariant.desktop(),
   );
@@ -1267,7 +1337,7 @@ void main() {
     final ally = find.byKey(const ValueKey('combatant-ally-checkbox'));
     await tester.tap(ally);
     await tester.pump();
-    await tester.tap(find.text('Save'));
+    await _tapMobileBuilderAction(tester, 'Save');
     await tester.pumpAndSettle();
 
     final saved = await db.select(db.encounters).getSingle();
@@ -1275,7 +1345,7 @@ void main() {
     expect(encounter.combatants.single.isAlly, isTrue);
     await tester.tap(find.text('Open builder'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Start'));
+    await _tapMobileBuilderAction(tester, 'Start');
     await tester.pumpAndSettle();
     expect(tester.widget<Checkbox>(ally).value, isTrue);
 
@@ -1365,7 +1435,7 @@ void main() {
       expect(_builderCard('Player 0'), findsNothing);
       expect(_builderCard('Player 11'), findsOneWidget);
       await _enterInitiative(tester, 'Player 11', '8');
-      await tester.tap(find.text(action));
+      await _tapMobileBuilderAction(tester, action);
       await tester.pumpAndSettle();
 
       final Encounter result;
@@ -1399,7 +1469,7 @@ void main() {
         await _scrollToLastCombatant(tester);
         expect(_builderCard('Player 0'), findsNothing);
 
-        await tester.tap(find.text(action));
+        await _tapMobileBuilderAction(tester, action);
         await tester.pumpAndSettle();
 
         expect(
@@ -1451,6 +1521,12 @@ Future<void> _openBuilder(
   );
   await tester.tap(find.text('Open builder'));
   await tester.pumpAndSettle();
+}
+
+Future<void> _tapMobileBuilderAction(WidgetTester tester, String action) async {
+  await tester.tap(find.byTooltip('Encounter actions'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(action));
 }
 
 Finder _builderCard(String name) => find.byWidgetPredicate(

@@ -23,6 +23,8 @@ import 'package:gmdex/components/creature_calculations.dart'
     show abilityModifier;
 import 'package:gmdex/models/creature.dart' show crToXp;
 import 'package:gmdex/components/dice_roller.dart';
+import 'package:gmdex/session_state.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 /// Starts a new encounter or edits/copies the supplied saved encounter.
 class EncounterBuildPage extends StatefulWidget {
@@ -232,7 +234,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
     }
   }
 
-  void _openNavigationDrawer() {
+  void _openNavigationDrawer(double availableWidth) {
     showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
@@ -242,9 +244,12 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
       pageBuilder: (drawerContext, _, _) => Align(
         alignment: Alignment.centerLeft,
         child: SizedBox(
-          width: MediaQuery.sizeOf(
-            drawerContext,
-          ).width.clamp(0.0, 300.0).toDouble(),
+          width: ResponsiveLayout.drawerWidth(
+            availableWidth,
+            desktopWidth: MediaQuery.sizeOf(
+              drawerContext,
+            ).width.clamp(0.0, 300.0).toDouble(),
+          ),
           child: Drawer(
             child: SafeArea(
               child: ListView(
@@ -259,7 +264,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
                     },
                   ),
                   ListTile(
-                    leading: const Icon(Icons.settings),
+                    leading: const Icon(Symbols.settings),
                     title: const Text('Settings'),
                     onTap: () {
                       Navigator.of(drawerContext).pop();
@@ -284,11 +289,11 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
     );
   }
 
-  Widget _navigationMenuButton() {
+  Widget _navigationMenuButton(double availableWidth) {
     return IconButton(
       tooltip: 'Open menu',
       icon: const Icon(Icons.menu),
-      onPressed: _openNavigationDrawer,
+      onPressed: () => _openNavigationDrawer(availableWidth),
     );
   }
 
@@ -483,7 +488,8 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
 
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) => RunCombatPage(encounter: encounterToRun),
+        builder: (_) =>
+            RunCombatPage(encounter: encounterToRun, isSession: isSession),
       ),
     );
   }
@@ -813,11 +819,15 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
         future: defaultNameLoad,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return Scaffold(
-              appBar: AppBar(leading: _navigationMenuButton()),
-              body: Center(
-                child: Text(
-                  'Could not load encounter names: ${snapshot.error}',
+            return LayoutBuilder(
+              builder: (context, constraints) => Scaffold(
+                appBar: AppBar(
+                  leading: _navigationMenuButton(constraints.maxWidth),
+                ),
+                body: Center(
+                  child: Text(
+                    'Could not load encounter names: ${snapshot.error}',
+                  ),
                 ),
               ),
             );
@@ -841,22 +851,22 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
               constraints.maxWidth,
               breakpoint: ResponsiveBreakpoints.encounterBuilder,
             )
-            ? _buildWide(context)
-            : _buildNarrow(context);
+            ? _buildWide(context, constraints.maxWidth)
+            : _buildNarrow(context, constraints.maxWidth);
       },
     );
   }
 
   // ---------- Wide: the original three-column layout ----------
 
-  Widget _buildWide(BuildContext context) {
+  Widget _buildWide(BuildContext context, double availableWidth) {
     return Form(
       key: _formKey,
       child: Scaffold(
         appBar: AppBar(
           backgroundColor: AppColors.appBlack,
           scrolledUnderElevation: 0,
-          leading: _navigationMenuButton(),
+          leading: _navigationMenuButton(availableWidth),
           titleSpacing: 0,
           title: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -905,7 +915,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
                   ),
                   IconButton(
                     onPressed: _catalogsLoaded ? _rollInitiative : null,
-                    icon: const Icon(Icons.casino),
+                    icon: const Icon(Symbols.casino, color: AppColors.primaryLite,),
                     tooltip: 'Roll Initiative',
                   ),
                   _actionButton('Save', _save),
@@ -1035,6 +1045,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
   // ---------- Narrow: encounter is the main screen, lists are drawers ----------
 
   Widget _searchDrawer({
+    required double availableWidth,
     required String hint,
     required TextEditingController controller,
     required ValueChanged<String> onSearch,
@@ -1042,7 +1053,10 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
     bool showCreatureFilter = false,
   }) {
     return Drawer(
-      width: drawerWidth,
+      width: ResponsiveLayout.drawerWidth(
+        availableWidth,
+        desktopWidth: drawerWidth,
+      ),
       child: SafeArea(
         child: Column(
           children: [
@@ -1089,7 +1103,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
     );
   }
 
-  Widget _buildNarrow(BuildContext context) {
+  Widget _buildNarrow(BuildContext context, double availableWidth) {
     const listPadding = EdgeInsets.symmetric(
       horizontal: AppSpacing.spacingMedium,
     );
@@ -1102,7 +1116,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
         appBar: AppBar(
           backgroundColor: AppColors.appBlack,
           scrolledUnderElevation: 0,
-          leading: _navigationMenuButton(),
+          leading: _navigationMenuButton(availableWidth),
           title: TextFormField(
             controller: _encounterNameController,
             onSaved: _saveEncounterName,
@@ -1125,7 +1139,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
                   IconButton(
                     iconSize: ResponsiveLayout.isMobilePlatform ? 22 : null,
                     tooltip: 'Players',
-                    icon: const Icon(Icons.people),
+                    icon: const Icon(Symbols.people, color: AppColors.primaryLite,),
                     onPressed: () => _scaffoldKey.currentState?.openDrawer(),
                     hoverColor: AppColors.background,
                     style: ResponsiveLayout.isMobilePlatform
@@ -1140,7 +1154,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
                   IconButton(
                     iconSize: ResponsiveLayout.isMobilePlatform ? 22 : null,
                     tooltip: 'Bestiary',
-                    icon: const Icon(Icons.pets),
+                    icon: const Icon(Symbols.owl, color: AppColors.primaryLite,),
                     onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
                     hoverColor: AppColors.background,
                     style: ResponsiveLayout.isMobilePlatform
@@ -1156,7 +1170,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
                   if (ResponsiveLayout.isMobilePlatform)
                     PopupMenuButton<void>(
                       tooltip: 'Encounter actions',
-                      icon: const Icon(Icons.arrow_drop_down, size: 38),
+                      icon: const Icon(Symbols.arrow_drop_down, size: 38, color: AppColors.primaryLite,),
                       padding: const EdgeInsets.all(2),
                       shape: const RoundedRectangleBorder(
                         borderRadius: BorderRadius.all(
@@ -1193,7 +1207,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
                     IconButton(
                       onPressed: _catalogsLoaded ? _rollInitiative : null,
                       hoverColor: AppColors.background,
-                      icon: const Icon(Icons.casino),
+                      icon: const Icon(Symbols.casino, color: AppColors.primaryLite,),
                       tooltip: 'Roll Initiative',
                       style: ResponsiveLayout.isMobilePlatform
                           ? IconButton.styleFrom(
@@ -1207,7 +1221,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
                     SizedBox(width: AppSpacing.spacingMin),
                     IconButton(
                       onPressed: _save,
-                      icon: const Icon(Icons.save),
+                      icon: const Icon(Symbols.save, color: AppColors.primaryLite,),
                       hoverColor: AppColors.background,
                       tooltip: 'Save Encounter',
                       style: ResponsiveLayout.isMobilePlatform
@@ -1224,7 +1238,7 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
                     if (!widget.editingRunningEncounter) ...[
                       IconButton(
                         onPressed: _start,
-                        icon: const Icon(Icons.play_arrow),
+                        icon: const Icon(Symbols.play_arrow, color: AppColors.primaryLite,),
                         tooltip: 'Start Encounter',
                         hoverColor: AppColors.background,
                         style: ResponsiveLayout.isMobilePlatform
@@ -1243,12 +1257,14 @@ class _EncounterBuildPageState extends State<EncounterBuildPage> {
                 ],
         ),
         drawer: _searchDrawer(
+          availableWidth: availableWidth,
           hint: 'Search Players',
           controller: _playerSearchController,
           onSearch: (value) => setState(() => playerSearchTerm = value),
           list: _playerList(listPadding),
         ),
         endDrawer: _searchDrawer(
+          availableWidth: availableWidth,
           hint: 'Search Creatures',
           controller: _creatureSearchController,
           onSearch: (value) => setState(() => creatureSearchTerm = value),

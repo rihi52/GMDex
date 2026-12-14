@@ -17,6 +17,7 @@ import 'package:gmdex/database/player_writer.dart';
 import 'package:gmdex/models/player_draft.dart';
 import 'package:gmdex/theme/apptheme.dart';
 import 'package:gmdex/database/database_initialize.dart';
+import 'package:gmdex/session_state.dart';
 
 /// Player browsing, editing, copying, creation, and notes workflows.
 class PlayersPage extends StatefulWidget {
@@ -47,12 +48,14 @@ class _PlayersPageState extends State<PlayersPage> {
             }
           : null,
       items: [
-        NavigationSidebarItem(
-          title: 'Home',
-          onTap: () => Navigator.of(
-            context,
-          ).pushNamedAndRemoveUntil('/home', (route) => false),
-        ),
+        if (!isSession)
+          NavigationSidebarItem(
+            title: 'Home',
+            onTap: () => Navigator.of(context).pushNamedAndRemoveUntil(
+              isSession ? '/session' : '/home',
+              (route) => false,
+            ),
+          ),
         for (var index = 0; index < _titles.length; index++)
           NavigationSidebarItem(
             title: _titles[index],
@@ -68,22 +71,25 @@ class _PlayersPageState extends State<PlayersPage> {
               });
             },
           ),
-        NavigationSidebarItem(
-          title: 'Encounters',
-          onTap: () {
-            Navigator.pushNamed(context, '/encounters');
-          },
-        ),
-        NavigationSidebarItem(
-          title: 'Bestiary',
-          onTap: () {
-            Navigator.pushNamed(context, '/creatures');
-          },
-        ),
-        NavigationSidebarItem(
-          title: 'Spells',
-          onTap: () => Navigator.pushNamed(context, '/spells'),
-        ),
+        if (!isSession)
+          NavigationSidebarItem(
+            title: 'Encounters',
+            onTap: () {
+              Navigator.pushNamed(context, '/encounters');
+            },
+          ),
+        if (!isSession)
+          NavigationSidebarItem(
+            title: 'Bestiary',
+            onTap: () {
+              Navigator.pushNamed(context, '/creatures');
+            },
+          ),
+        if (!isSession)
+          NavigationSidebarItem(
+            title: 'Spells',
+            onTap: () => Navigator.pushNamed(context, '/spells'),
+          ),
       ],
       body: _buildContent(),
     );
@@ -400,7 +406,10 @@ class _BrowsePlayerWidgetState extends State<BrowsePlayerWidget> {
                     '${selectedPlayer.pId}:${selectedPlayer.pNotes}',
                   ),
                   initialValue: selectedPlayer.pNotes ?? '',
-                  maxWidth: min(constraints.maxWidth - 50, 500),
+                  maxWidth: ResponsiveLayout.drawerWidth(
+                    constraints.maxWidth,
+                    desktopWidth: min(constraints.maxWidth - 50, 500),
+                  ),
                   onSaved: (value) => _saveNotes(selectedPlayer, value),
                 )
               : PlayerNestedDrawer(
@@ -408,7 +417,10 @@ class _BrowsePlayerWidgetState extends State<BrowsePlayerWidget> {
                     '${selectedPlayer.pId}:${selectedPlayer.pNotes}',
                   ),
                   player: selectedPlayer,
-                  maxWidth: min(constraints.maxWidth - 50, 500),
+                  maxWidth: ResponsiveLayout.drawerWidth(
+                    constraints.maxWidth,
+                    desktopWidth: min(constraints.maxWidth - 50, 500),
+                  ),
                   onEditPressed: widget.onEdit == null
                       ? null
                       : () => widget.onEdit!(selectedPlayer),

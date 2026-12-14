@@ -8,6 +8,9 @@ GMDex is a tool to help GM's of Dungeons and Dragons 5th Edition manage their ta
 
 ## Features
 
+- Session mode
+  - Choose the players whose details stay visible during a session; change the selection at any time.
+  - On mobile and narrow windows, use the bottom bar to switch tools. On wide desktop windows, player details appear beside the tools. Encounter building and combat remain full-screen.
 - Combat
   - Condition tracking - all combatants include a Conditions expansion to track all official statuses
   - Active turn highlighter option

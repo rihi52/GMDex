@@ -64,6 +64,29 @@ void main() {
     await database.close();
   });
 
+  testWidgets('mobile creature details and selection drawers use 80% width', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: BrowseCreatureWidget()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alpha Beast').first);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(Drawer)).width, 320);
+
+    await tester.tapAt(const Offset(10, 450));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Select mode'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Review selected creatures'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(Drawer)).width, 320);
+  }, variant: TargetPlatformVariant({TargetPlatform.android}));
+
   testWidgets('spell schools support multiple selections, cancel and clear', (
     tester,
   ) async {
@@ -338,6 +361,17 @@ void main() {
 
     await tester.tap(find.widgetWithText(ElevatedButton, 'Print'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Letter'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('A4').last);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(ElevatedButton, 'Print'),
+      ),
+    );
+    await tester.pumpAndSettle();
     expect(printing.calls, 1);
     expect(printing.name, 'Creature statblocks.pdf');
     expect(printing.pdf, isNotNull);
@@ -358,9 +392,11 @@ void main() {
           );
         })
         .join('\n');
-    debugPrint(content.substring(0, content.length < 4000 ? content.length : 4000), wrapWidth: 10000);
     final topOrnaments = RegExp(
-      r'1 0 0 1 [-0-9.]+ [-0-9.]+ cm q 0 0 ([0-9.]+) [0-9.]+ re W n '
+      r'q 1 0 0 1 [-0-9.]+ [-0-9.]+ cm '
+      r'q 1 0 0 1 0 0 cm q 1 0 0 1 0 0 cm q 1 0 0 1 0 0 cm '
+      r'0 0 ([0-9.]+) [0-9.]+ re W n '
+      r'q 1 0 0 1 [-0-9.]+ [-0-9.]+ cm q 0 0 [0-9.]+ [0-9.]+ re W n '
       r'[0-9.]+ 0 -?0 -?[0-9.]+ [-0-9.]+ [-0-9.]+ cm q q q '
       r'[0-9.]+ [0-9.]+ [0-9.]+ rg 195\.66676 81\.58636 m',
     ).allMatches(content);
@@ -444,6 +480,11 @@ class _TestPrintingPlatform extends PrintingPlatform {
   Uint8List? pdf;
 
   @override
+  Future<List<Printer>> listPrinters() async => [
+    const Printer(url: 'test-printer', name: 'Test printer'),
+  ];
+
+  @override
   Future<bool> layoutPdf(
     Printer? printer,
     LayoutCallback onLayout,
@@ -453,10 +494,11 @@ class _TestPrintingPlatform extends PrintingPlatform {
     bool usePrinterSettings,
     OutputType outputType,
     bool forceCustomPrintPaper,
+    bool windowsModernDialog,
   ) async {
     calls++;
     this.name = name;
-    pdf = await onLayout(PdfPageFormat.a4);
+    pdf = await onLayout(format);
     return true;
   }
 

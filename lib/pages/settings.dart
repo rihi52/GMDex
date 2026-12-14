@@ -11,6 +11,7 @@ import 'package:gmdex/database/bestiary_exporter.dart';
 import 'package:gmdex/database/database_backup.dart';
 import 'package:gmdex/database/database_initialize.dart';
 import 'package:gmdex/models/difficulty_calculator_ruleset.dart';
+import 'package:gmdex/models/session_mode_preference.dart';
 import 'package:gmdex/models/statblock_print_style.dart';
 import 'package:gmdex/models/turn_highlight_preference.dart';
 import 'package:gmdex/theme/apptheme.dart';
@@ -63,6 +64,20 @@ class _SettingsPageState extends State<SettingsPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Could not save update settings: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _setSessionModeButtonEnabled(bool enabled) async {
+    try {
+      await saveSessionModeButtonPreference(enabled);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not save Session Mode button setting: $error'),
+          ),
         );
       }
     }
@@ -192,7 +207,10 @@ class _SettingsPageState extends State<SettingsPage> {
           actions: [
             ElevatedButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: Text('Close', style: Theme.of(context).textTheme.bodyLarge),
+              child: Text(
+                'Close',
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
             ),
           ],
         ),
@@ -787,7 +805,7 @@ class _SettingsPageState extends State<SettingsPage> {
                               style: Theme.of(context).textTheme.bodyLarge,
                               textAlign: TextAlign.center,
                             ),
-                            const SizedBox(height: 16,),
+                            const SizedBox(height: 16),
                           ],
                         ),
                         const SizedBox(height: 32),
@@ -801,16 +819,11 @@ class _SettingsPageState extends State<SettingsPage> {
                           ),
                           children: [
                             const SizedBox(height: AppSpacing.spacingLarge),
-                            Text(
-                              'Turn Highlighter',
-                              style: Theme.of(context).textTheme.displayMedium,
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: AppSpacing.spacingMedium),
                             ValueListenableBuilder<bool>(
                               valueListenable: turnHighlightEnabled,
                               builder: (context, isHighlight, _) {
-                                return Switch(
+                                return SwitchListTile(
+                                  title: const Text('Turn Highlighter'),
                                   value: isHighlight,
                                   onChanged: (value) async {
                                     try {
@@ -955,7 +968,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                 );
                               },
                             ),
-                            const SizedBox(height: 16,),
+                            const SizedBox(height: 16),
                           ],
                         ),
                         const SizedBox(height: AppSpacing.spacingExtraLarge),
@@ -1085,6 +1098,30 @@ class _SettingsPageState extends State<SettingsPage> {
                               },
                             ),
                             const SizedBox(height: 16),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.spacingExtraLarge),
+                        ExpansionTile(
+                          maintainState: true,
+                          tilePadding: EdgeInsets.zero,
+                          title: Text(
+                            'Session Mode',
+                            style: Theme.of(context).textTheme.headlineMedium,
+                            textAlign: TextAlign.center,
+                          ),
+                          children: [
+                            ValueListenableBuilder<bool>(
+                              valueListenable: sessionModeButtonEnabled,
+                              builder: (context, enabled, _) => SwitchListTile(
+                                title: const Text('Show Session Mode button'),
+                                subtitle: const Text(
+                                  'Show or hide the button on the home screen.',
+                                ),
+                                value: enabled,
+                                onChanged: _setSessionModeButtonEnabled,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.spacingLarge),
                           ],
                         ),
                         const SizedBox(height: AppSpacing.spacingExtraLarge),

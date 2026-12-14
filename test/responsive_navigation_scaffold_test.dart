@@ -37,6 +37,33 @@ void main() {
     );
   }, variant: TargetPlatformVariant.desktop());
 
+  testWidgets('mobile navigation drawer uses 80% of its available width', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Center(
+          child: SizedBox(
+            width: 400,
+            child: ResponsiveNavigationScaffold(
+              title: 'Players',
+              items: [],
+              body: SizedBox.shrink(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(Drawer)).width, 320);
+  }, variant: TargetPlatformVariant.mobile());
+
   testWidgets('safe area is used for narrow content only', (tester) async {
     tester.view.physicalSize = const Size(600, 800);
     tester.view.devicePixelRatio = 1;

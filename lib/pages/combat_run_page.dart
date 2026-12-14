@@ -32,10 +32,16 @@ import 'package:gmdex/platform/multiview_support.dart';
 
 /// Runs a new encounter model or a previously loaded encounter.
 class RunCombatPage extends StatefulWidget {
-  const RunCombatPage({super.key, this.encounter, this.readOnly = false});
+  const RunCombatPage({
+    super.key,
+    this.encounter,
+    this.readOnly = false,
+    this.isSession = false,
+  });
 
   final Encounter? encounter;
   final bool readOnly;
+  final bool isSession;
 
   @override
   State<RunCombatPage> createState() => _RunCombatPageState();
@@ -284,7 +290,7 @@ class _RunCombatPageState extends State<RunCombatPage> {
     final cardBottom = cardTop + cardObject.size.height;
     final viewportTop = viewportObject.localToGlobal(Offset.zero).dy;
     final viewportBottom = viewportTop + viewportObject.size.height;
-    const viewportMargin = 16.0;
+    const viewportMargin = 8.0;
     final delta = cardTop < viewportTop
         ? cardTop - viewportTop - viewportMargin
         : cardBottom > viewportBottom
@@ -595,7 +601,7 @@ class _RunCombatPageState extends State<RunCombatPage> {
       _encounterId = savedId;
       _savedState = savedState;
       if (!await _closePlayerInitiativeWindow() || !mounted) return;
-      Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
+      _returnToLanding();
     } catch (error) {
       if (mounted) {
         messenger.showSnackBar(
@@ -610,7 +616,18 @@ class _RunCombatPageState extends State<RunCombatPage> {
       if (!await confirmExitWithoutSaving(context) || !mounted) return;
     }
     if (!await _closePlayerInitiativeWindow() || !mounted) return;
-    Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
+    _returnToLanding();
+  }
+
+  void _returnToLanding() {
+    final navigator = Navigator.of(context);
+    if (widget.isSession) {
+      navigator.popUntil(
+        (route) => route.isFirst || route.settings.name == '/session',
+      );
+    } else {
+      navigator.pushNamedAndRemoveUntil('/home', (route) => false);
+    }
   }
 
   Future<void> _editEncounter() async {
@@ -716,7 +733,10 @@ class _RunCombatPageState extends State<RunCombatPage> {
                       '${_selectedCombatant!.creatureId}:${_selectedCombatant!.playerId}:$_selectedNotes',
                     ),
                     initialValue: _selectedNotes,
-                    maxWidth: min(constraints.maxWidth - 50, 500),
+                    maxWidth: ResponsiveLayout.drawerWidth(
+                      constraints.maxWidth,
+                      desktopWidth: min(constraints.maxWidth - 50, 500),
+                    ),
                     onSaved: _saveSelectedNotes,
                     readOnly: widget.readOnly,
                   )
@@ -732,7 +752,10 @@ class _RunCombatPageState extends State<RunCombatPage> {
                       child: _combatantDetails(isWide: false),
                     ),
                     initialValue: _selectedNotes,
-                    maxWidth: min(constraints.maxWidth - 50, 500),
+                    maxWidth: ResponsiveLayout.drawerWidth(
+                      constraints.maxWidth,
+                      desktopWidth: min(constraints.maxWidth - 50, 500),
+                    ),
                     onSaved: _saveSelectedNotes,
                     readOnly: widget.readOnly,
                   ),
@@ -765,19 +788,22 @@ class _RunCombatPageState extends State<RunCombatPage> {
                               padding: const EdgeInsets.symmetric(vertical: 16),
                               key: _combatantListViewportKey,
                               controller: _combatantListScrollController,
-                              child: Column(
-                                children: [
-                                  for (
-                                    var index = 0;
-                                    index < _combatants.length;
-                                    index++
-                                  )
-                                    _buildCombatantCard(
-                                      _combatants[index],
-                                      index,
-                                      isWide,
-                                    ),
-                                ],
+                              child: Material(
+                                type: MaterialType.transparency,
+                                child: Column(
+                                  children: [
+                                    for (
+                                      var index = 0;
+                                      index < _combatants.length;
+                                      index++
+                                    )
+                                      _buildCombatantCard(
+                                        _combatants[index],
+                                        index,
+                                        isWide,
+                                      ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),

@@ -7,6 +7,7 @@ import 'package:gmdex/components/notes_drawer.dart';
 import 'package:gmdex/database/database.dart';
 import 'package:gmdex/theme/apptheme.dart';
 import 'package:gmdex/components/dividers.dart';
+import 'package:gmdex/session_state.dart';
 
 class PlayerDetails extends StatelessWidget {
   /// Displays the selected player's fields and any available actions.
@@ -17,6 +18,7 @@ class PlayerDetails extends StatelessWidget {
     this.onCopyPressed,
     this.onDeletePressed,
     this.onNotesPressed,
+    this.showManagementActions = true,
   });
 
   final PlayerRow? player;
@@ -24,6 +26,7 @@ class PlayerDetails extends StatelessWidget {
   final VoidCallback? onCopyPressed;
   final VoidCallback? onDeletePressed;
   final VoidCallback? onNotesPressed;
+  final bool showManagementActions;
 
   @override
   Widget build(BuildContext context) {
@@ -44,62 +47,65 @@ class PlayerDetails extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Wrap(
-              spacing: AppSpacing.spacingMedium,
-              runSpacing: AppSpacing.spacingMedium,
-              children: [
-                SizedBox(
-                  width: topButtonWidth,
-                  child: ElevatedButton(
-                    onPressed: onEditPressed,
-                    child: Text(
-                      'Edit',
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
-                  ),
-                ),
-                SizedBox(
-                  width: topButtonWidth,
-                  child: ElevatedButton(
-                    onPressed: onCopyPressed,
-                    child: Text(
-                      'Copy',
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
-                  ),
-                ),
-                SizedBox(
-                  width: topButtonWidth,
-                  child: ElevatedButton(
-                    onPressed: onDeletePressed,
-                    child: Text(
-                      'Delete',
-                      style: Theme.of(context).textTheme.bodyLarge,
-                    ),
-                  ),
-                ),
-                if (onNotesPressed != null)
-                  SizedBox(
-                    width: topButtonWidth + 16,
-                    child: ElevatedButton(
-                      onPressed: onNotesPressed,
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                      ),
-                      child: NotesLabel(
-                        hasNotes:
-                            selectedPlayer.pNotes?.trim().isNotEmpty == true,
-                        style: Theme.of(context).textTheme.bodyLarge,
+            if (showManagementActions || onNotesPressed != null)
+              Wrap(
+                spacing: AppSpacing.spacingMedium,
+                runSpacing: AppSpacing.spacingMedium,
+                children: [
+                  if (showManagementActions) ...[
+                    SizedBox(
+                      width: topButtonWidth,
+                      child: ElevatedButton(
+                        onPressed: onEditPressed,
+                        child: Text(
+                          'Edit',
+                          style: Theme.of(context).textTheme.bodyLarge,
+                        ),
                       ),
                     ),
-                  ),
-              ],
-            ),
+                    SizedBox(
+                      width: topButtonWidth,
+                      child: ElevatedButton(
+                        onPressed: onCopyPressed,
+                        child: Text(
+                          'Copy',
+                          style: Theme.of(context).textTheme.bodyLarge,
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: topButtonWidth,
+                      child: ElevatedButton(
+                        onPressed: onDeletePressed,
+                        child: Text(
+                          'Delete',
+                          style: Theme.of(context).textTheme.bodyLarge,
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (onNotesPressed != null)
+                    SizedBox(
+                      width: topButtonWidth + 16,
+                      child: ElevatedButton(
+                        onPressed: onNotesPressed,
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        child: NotesLabel(
+                          hasNotes:
+                              selectedPlayer.pNotes?.trim().isNotEmpty == true,
+                          style: Theme.of(context).textTheme.bodyLarge,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             Text(
               selectedPlayer.pName,
               style: Theme.of(context).textTheme.titleLarge,
             ),
-            const SizedBox(height: AppSpacing.spacingMedium),
+            const SizedBox(height: AppSpacing.spacingMin),
             _detail(context, 'Class:', selectedPlayer.pClass),
             HorizontalDivider(),
             _detail(context, 'Level:', selectedPlayer.pLevel?.toString()),
@@ -139,7 +145,7 @@ class PlayerDetails extends StatelessWidget {
   Widget _detail(BuildContext context, String label, String? value) {
     if (value == null || value.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.spacingSmall),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.spacingMin),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -16,6 +16,7 @@ import 'package:gmdex/pages/combat_page.dart';
 import 'package:gmdex/pages/combat_run_page.dart';
 import 'package:gmdex/theme/apptheme.dart';
 import 'package:gmdex/database/database_initialize.dart';
+import 'package:gmdex/session_state.dart';
 
 /// Browsing and management entry point for saved encounters.
 class EncountersPage extends StatefulWidget {
@@ -32,14 +33,15 @@ class _EncountersPageState extends State<EncountersPage> {
 
   Future<void> _openCreate() async {
     // Recreate the browser after the editor closes so new/updated rows appear.
-    await Navigator.of(context).push<int>(
+    await Navigator.of(context, rootNavigator: isSession).push<int>(
       MaterialPageRoute<int>(builder: (_) => const EncounterBuildPage()),
     );
     if (mounted) setState(() => _refreshVersion++);
   }
 
-  void _returnHome() =>
-      Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
+  void _returnHome() => Navigator.of(
+    context,
+  ).pushNamedAndRemoveUntil(isSession ? '/session' : '/home', (route) => false);
 
   void _switchView(bool showCompleted) {
     Navigator.of(context).pushReplacement(
@@ -59,7 +61,8 @@ class _EncountersPageState extends State<EncountersPage> {
       addTooltip: 'Create encounter',
       onAddPressed: _openCreate,
       items: [
-        NavigationSidebarItem(title: 'Home', onTap: _returnHome),
+        if (!isSession)
+          NavigationSidebarItem(title: 'Home', onTap: _returnHome),
         NavigationSidebarItem(
           title: 'Browse',
           selected: !showCompleted,
@@ -74,24 +77,27 @@ class _EncountersPageState extends State<EncountersPage> {
           title: 'Completed',
           selected: showCompleted,
           onTap: showCompleted ? null : () => _switchView(true),
-          showDividerAfter: true
+          showDividerAfter: true,
         ),
-        NavigationSidebarItem(
-          title: 'Players',
-          onTap: () {
-            Navigator.pushNamed(context, '/players');
-          },
-        ),
-        NavigationSidebarItem(
-          title: 'Bestiary',
-          onTap: () {
-            Navigator.pushNamed(context, '/creatures');
-          },
-        ),
-        NavigationSidebarItem(
-          title: 'Spells',
-          onTap: () => Navigator.pushNamed(context, '/spells'),
-        ),
+        if (!isSession)
+          NavigationSidebarItem(
+            title: 'Players',
+            onTap: () {
+              Navigator.pushNamed(context, '/players');
+            },
+          ),
+        if (!isSession)
+          NavigationSidebarItem(
+            title: 'Bestiary',
+            onTap: () {
+              Navigator.pushNamed(context, '/creatures');
+            },
+          ),
+        if (!isSession)
+          NavigationSidebarItem(
+            title: 'Spells',
+            onTap: () => Navigator.pushNamed(context, '/spells'),
+          ),
       ],
       body: BrowseEncountersWidget(
         key: ValueKey('$_refreshVersion:$showCompleted'),
@@ -291,13 +297,17 @@ class _BrowseEncountersWidgetState extends State<BrowseEncountersWidget> {
       }
 
       if (encounter.isComplete && !copy) {
-        await Navigator.of(context).push<void>(
+        await Navigator.of(context, rootNavigator: isSession).push<void>(
           MaterialPageRoute<void>(
-            builder: (_) => RunCombatPage(encounter: loaded, readOnly: true),
+            builder: (_) => RunCombatPage(
+              encounter: loaded,
+              readOnly: true,
+              isSession: isSession,
+            ),
           ),
         );
       } else {
-        await Navigator.of(context).push<int>(
+        await Navigator.of(context, rootNavigator: isSession).push<int>(
           MaterialPageRoute<int>(
             builder: (_) => EncounterBuildPage(encounter: loaded, isCopy: copy),
           ),
@@ -340,9 +350,10 @@ class _BrowseEncountersWidgetState extends State<BrowseEncountersWidget> {
       debugPrint('Combatants: ${loaded.combatants.length}');
       debugPrint('Opening RunCombatPage...');
 
-      await Navigator.of(context).push<void>(
+      await Navigator.of(context, rootNavigator: isSession).push<void>(
         MaterialPageRoute<void>(
-          builder: (_) => RunCombatPage(encounter: loaded),
+          builder: (_) =>
+              RunCombatPage(encounter: loaded, isSession: isSession),
         ),
       );
     } catch (error, stackTrace) {
@@ -563,7 +574,10 @@ class _BrowseEncountersWidgetState extends State<BrowseEncountersWidget> {
                     '${selectedEncounter.id}:${selectedEncounter.notes}',
                   ),
                   initialValue: selectedEncounter.notes,
-                  maxWidth: min(constraints.maxWidth - 50, 500),
+                  maxWidth: ResponsiveLayout.drawerWidth(
+                    constraints.maxWidth,
+                    desktopWidth: min(constraints.maxWidth - 50, 500),
+                  ),
                   onSaved: (value) => _saveNotes(selectedEncounter.id, value),
                 )
               : NotesPageViewDrawer(
@@ -576,7 +590,10 @@ class _BrowseEncountersWidgetState extends State<BrowseEncountersWidget> {
                     child: details,
                   ),
                   initialValue: selectedEncounter.notes,
-                  maxWidth: min(constraints.maxWidth - 50, 500),
+                  maxWidth: ResponsiveLayout.drawerWidth(
+                    constraints.maxWidth,
+                    desktopWidth: min(constraints.maxWidth - 50, 500),
+                  ),
                   onSaved: (value) => _saveNotes(selectedEncounter.id, value),
                 ),
           body: Padding(

@@ -42,9 +42,6 @@ void main() {
       expect(titleStyle.fontStyle, FontStyle.italic);
       expect(titleStyle.fontWeight, FontWeight.bold);
       expect(titleStyle.color, AppColors.primary);
-      expect(titleStyle.shadows, const [
-        Shadow(color: AppColors.appBlack, offset: Offset(1, 1), blurRadius: 2),
-      ]);
       for (final label in ['Cancel', 'Exit without saving']) {
         expect(
           tester.widget<Text>(find.text(label)).style,

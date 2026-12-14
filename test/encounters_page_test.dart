@@ -180,7 +180,7 @@ void main() {
     await tester.tap(find.text('Party encounter'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Players: 3'), findsNothing);
+    expect(find.text('Players: 3'), findsOneWidget);
     expect(find.text('Arya, Borin'), findsOneWidget);
   });
 }

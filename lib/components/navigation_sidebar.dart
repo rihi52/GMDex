@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 import 'package:gmdex/components/responsive_layout.dart';
 import 'package:gmdex/theme/apptheme.dart';
+import 'package:gmdex/session_state.dart';
 
 /// Describes one row in the sidebar. This is data, not a widget: each page
 // creates a list of these objects to say what its navigation menu should show.
@@ -33,10 +34,12 @@ class NavigationSidebar extends StatelessWidget {
     super.key,
     required this.items,
     required this.inDrawer,
+    this.drawerWidth,
   });
 
   final List<NavigationSidebarItem> items;
   final bool inDrawer; // Tells this widget which of the two layouts to render.
+  final double? drawerWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -116,6 +119,7 @@ class NavigationSidebar extends StatelessWidget {
       // SafeArea avoids system UI such as the status bar. Padding keeps menu
       // rows away from the drawer edges.
       return Drawer(
+        width: drawerWidth,
         child: SafeArea(
           child: Padding(padding: const EdgeInsets.all(16), child: sidebar),
         ),
@@ -174,13 +178,14 @@ class ResponsiveNavigationScaffold extends StatelessWidget {
         );
         final sidebarItems = [
           ...items,
-          NavigationSidebarItem(
-            title: 'Settings',
-            onTap: () async {
-              await Navigator.of(context).pushNamed<void>('/settings');
-              await onSettingsReturned?.call();
-            },
-          ),
+          if (!isSession)
+            NavigationSidebarItem(
+              title: 'Settings',
+              onTap: () async {
+                await Navigator.of(context).pushNamed<void>('/settings');
+                await onSettingsReturned?.call();
+              },
+            ),
         ];
         return Scaffold(
           // A null appBar means there is no app bar in the wide layout. The
@@ -204,7 +209,13 @@ class ResponsiveNavigationScaffold extends StatelessWidget {
           // rendered as the always-visible first child of the body Row below.
           drawer: isWide
               ? null
-              : NavigationSidebar(items: sidebarItems, inDrawer: true),
+              : NavigationSidebar(
+                  items: sidebarItems,
+                  inDrawer: true,
+                  drawerWidth: ResponsiveLayout.drawerWidth(
+                    constraints.maxWidth,
+                  ),
+                ),
           // A Row places its children horizontally. Expanded makes the main
           // content take all remaining width after the fixed-width sidebar.
           // On narrow screens there is no Row: the content fills the Scaffold.

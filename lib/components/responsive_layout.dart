@@ -33,4 +33,8 @@ class ResponsiveLayout {
   static bool isNarrow(double availableWidth, {required double breakpoint}) {
     return !isWide(availableWidth, breakpoint: breakpoint);
   }
+
+  static double? drawerWidth(double availableWidth, {double? desktopWidth}) {
+    return isMobilePlatform ? availableWidth * 0.8 : desktopWidth;
+  }
 }
