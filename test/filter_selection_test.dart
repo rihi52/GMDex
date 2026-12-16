@@ -373,6 +373,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(printing.calls, 1);
+    expect(printing.printer?.url, 'test-printer');
+    expect(printing.dynamicLayout, isFalse);
+    expect(printing.usePrinterSettings, isFalse);
     expect(printing.name, 'Creature statblocks.pdf');
     expect(printing.pdf, isNotNull);
     final bytes = printing.pdf!;
@@ -421,6 +424,62 @@ void main() {
     expect(find.text('0 selected'), findsOneWidget);
     debugDefaultTargetPlatformOverride = null;
   });
+
+  for (final platform in [
+    TargetPlatform.android,
+    TargetPlatform.iOS,
+    TargetPlatform.linux,
+    TargetPlatform.macOS,
+  ]) {
+    testWidgets(
+      'single and batch printing use native dialog on ${platform.name}',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        final oldPlatform = PrintingPlatform.instance;
+        final printing = _TestPrintingPlatform()..deferLayout = true;
+        PrintingPlatform.instance = printing;
+        addTearDown(() => PrintingPlatform.instance = oldPlatform);
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          const MaterialApp(home: BrowseCreatureWidget()),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Alpha Beast').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(ElevatedButton, 'Print'));
+        await tester.pumpAndSettle();
+        expect(printing.calls, 1);
+        expect(printing.listCalls, 0);
+        expect(printing.printer, isNull);
+        expect(printing.dynamicLayout, isTrue);
+        expect(printing.name, 'Alpha Beast.pdf');
+        expect(printing.onLayout, isNotNull);
+
+        await tester.tapAt(const Offset(10, 450));
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsLabel('Select mode'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Alpha Beast').first);
+        await tester.tap(find.text('Beta Dragon').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Review selected creatures'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(ElevatedButton, 'Print'));
+        await tester.pumpAndSettle();
+        expect(printing.calls, 2);
+        expect(printing.listCalls, 0);
+        expect(printing.printer, isNull);
+        expect(printing.name, 'Creature statblocks.pdf');
+        expect(printing.onLayout, isNotNull);
+        debugDefaultTargetPlatformOverride = null;
+      },
+    );
+  }
 
   testWidgets('narrow screens review and remove selected creatures', (
     tester,
@@ -476,13 +535,20 @@ Iterable<String> _creatureNames(WidgetTester tester) => tester
 
 class _TestPrintingPlatform extends PrintingPlatform {
   int calls = 0;
+  int listCalls = 0;
   String? name;
   Uint8List? pdf;
+  Printer? printer;
+  bool? dynamicLayout;
+  bool? usePrinterSettings;
+  bool deferLayout = false;
+  LayoutCallback? onLayout;
 
   @override
-  Future<List<Printer>> listPrinters() async => [
-    const Printer(url: 'test-printer', name: 'Test printer'),
-  ];
+  Future<List<Printer>> listPrinters() async {
+    listCalls++;
+    return [const Printer(url: 'test-printer', name: 'Test printer')];
+  }
 
   @override
   Future<bool> layoutPdf(
@@ -498,7 +564,11 @@ class _TestPrintingPlatform extends PrintingPlatform {
   ) async {
     calls++;
     this.name = name;
-    pdf = await onLayout(format);
+    this.printer = printer;
+    this.dynamicLayout = dynamicLayout;
+    this.usePrinterSettings = usePrinterSettings;
+    this.onLayout = onLayout;
+    if (!deferLayout) pdf = await onLayout(format);
     return true;
   }
 

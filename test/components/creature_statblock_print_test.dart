@@ -100,9 +100,9 @@ void main() {
               r'[-0-9.]+ [-0-9.]+ cm q q q '
               r'([0-9.]+) ([0-9.]+) ([0-9.]+) rg 12\.00165 80\.16839 m',
             ).allMatches(_pdfPageContent(pdf)).toList();
-            final color = style == StatblockPrintStyle.blackAndWhite
-                ? PdfColors.black
-                : PdfColor.fromInt(AppColors.print.toARGB32());
+            final color = style == StatblockPrintStyle.gmdexPrintFriendly
+                ? PdfColor.fromInt(AppColors.print.toARGB32())
+                : PdfColors.black;
             final expectedColor = [color.red, color.green, color.blue];
             final reason = '${format.width} ${width.name} ${style.name}';
             // Eight dividers, each drawn as middle, left cap, right cap.
@@ -363,7 +363,7 @@ void main() {
   });
 
   test(
-    'uses the print color for headings and dividers except in black and white',
+    'uses the print color for headings and dividers only in GMDex Print',
     () async {
       final printColor = PdfColor.fromInt(AppColors.print.toARGB32());
       final expected = [printColor.red, printColor.green, printColor.blue];
@@ -387,8 +387,9 @@ void main() {
                         0.00001,
                   ).every((matches) => matches),
                 );
-        expect(hasPrintColor('rg'), style != StatblockPrintStyle.blackAndWhite);
-        expect(hasPrintColor('RG'), style != StatblockPrintStyle.blackAndWhite);
+        final usesPrintColor = style == StatblockPrintStyle.gmdexPrintFriendly;
+        expect(hasPrintColor('rg'), usesPrintColor);
+        expect(hasPrintColor('RG'), usesPrintColor);
       }
     },
   );
@@ -679,9 +680,9 @@ void _expectPageOrnaments(
     StatblockPrintWidth.narrow => (format.width - 96) / 3,
     StatblockPrintWidth.full => format.width - 72,
   };
-  final color = style == StatblockPrintStyle.blackAndWhite
-      ? PdfColors.black
-      : PdfColor.fromInt(AppColors.print.toARGB32());
+  final color = style == StatblockPrintStyle.gmdexPrintFriendly
+      ? PdfColor.fromInt(AppColors.print.toARGB32())
+      : PdfColors.black;
   final expectedColor = [color.red, color.green, color.blue];
   final reason = '${format.width} ${width.name} ${style.name}';
   final streams = _pdfStreams(

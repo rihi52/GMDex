@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart' show BuildContext, Matrix4;
 import 'package:gmdex/components/creature_calculations.dart';
@@ -11,8 +13,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
-/// Prints without the plugin's native Windows print dialog, whose
-/// Properties > Advanced flow corrupts the heap.
+/// Uses a custom Windows dialog to avoid the native dialog's heap corruption.
 Future<void> printCreatureStatblocks(
   BuildContext context,
   List<Creature> creatures, {
@@ -20,6 +21,15 @@ Future<void> printCreatureStatblocks(
   required StatblockPrintStyle style,
   required StatblockPrintWidth width,
 }) async {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.windows) {
+    await Printing.layoutPdf(
+      name: name,
+      onLayout: (format) =>
+          buildCreatureStatblocksPdf(creatures, format, style: style, width: width),
+    );
+    return;
+  }
+
   final choice = await showPrintDialog(context);
   if (choice == null) return;
   await Printing.directPrintPdf(
@@ -28,8 +38,12 @@ Future<void> printCreatureStatblocks(
     format: choice.format,
     usePrinterSettings: false,
     dynamicLayout: false,
-    onLayout: (format) =>
-        buildCreatureStatblocksPdf(creatures, format, style: style, width: width),
+    onLayout: (format) => buildCreatureStatblocksPdf(
+      creatures,
+      format,
+      style: style,
+      width: width,
+    ),
   );
 }
 
@@ -314,9 +328,8 @@ List<pw.Widget> _buildCreatureStatblockContent(
   required String topSvg,
   required String bottomSvg,
 }) {
-  final textColor = style == StatblockPrintStyle.blackAndWhite
-      ? PdfColors.black
-      : null;
+  final isGmdexPrintFriendly = style == StatblockPrintStyle.gmdexPrintFriendly;
+  final textColor = isGmdexPrintFriendly ? null : PdfColors.black;
   final fontSizeReduction = width == StatblockPrintWidth.narrow ? 2.0 : 0.0;
   final bodyStyle = pw.TextStyle(
     fontSize: 9 - fontSizeReduction,
@@ -330,8 +343,9 @@ List<pw.Widget> _buildCreatureStatblockContent(
     fontSize: 10 - fontSizeReduction,
     fontStyle: pw.FontStyle.italic,
   );
-  final dividerColor =
-      textColor ?? PdfColor.fromInt(AppColors.print.toARGB32());
+  final dividerColor = isGmdexPrintFriendly
+      ? PdfColor.fromInt(AppColors.print.toARGB32())
+      : PdfColors.black;
   final sectionStyle = bodyStyle.copyWith(
     fontSize: 12 - fontSizeReduction,
     color: dividerColor,

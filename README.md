@@ -10,7 +10,6 @@ GMDex is a tool to help GM's of Dungeons and Dragons 5th Edition manage their ta
 
 - Session mode
   - Choose the players whose details stay visible during a session; change the selection at any time.
-  - On mobile and narrow windows, use the bottom bar to switch tools. On wide desktop windows, player details appear beside the tools. Encounter building and combat remain full-screen.
 - Combat
   - Condition tracking - all combatants include a Conditions expansion to track all official statuses
   - Active turn highlighter option
@@ -18,12 +17,11 @@ GMDex is a tool to help GM's of Dungeons and Dragons 5th Edition manage their ta
   - Pop out a live player-facing initiative list into a separate desktop window, supported on Windows, Linux, and macOS
   - Track encounter specific notes
   - The encounter place, including current hitpoints, intiative place, and conditions will be saved on Save & Exit in case a session ends mid combat
-  - Live edits - edit your encounter in the middle of running it to add/remove combatants. Save returns to combat; Return prompts before discarding unsaved editor changes.
-  - View completed encounters in the combat tracker without editing them, including their notes, combatant details, and difficulty calculation.
+  - Live edits - edit your encounter in the middle of running it to add/remove combatants
+  - View completed encounters in the combat tracker without editing them, including their notes, combatant details, and difficulty calculation
 
 - Encounter building
-  - Return prompts before discarding unsaved changes in new, edited, or copied encounters.
-  - The database includes all SRD creatures, and you can add your own. All creatures can be added to an encounter
+  - The database includes all SRD creatures, and you can add your own
   - Filter creatures by one or more types
   - Add conditions in the encounter builder
   - Set intiative ahead of time
@@ -116,11 +114,11 @@ The build output is placed in the `build/` directory. Each target requires its p
 
 ## Statblock printing
 
+Statblocks can be printed on Android, Windows, Linux, and macOS. Windows uses the app's printer and paper selection dialog; the other platforms use their native print dialog.
+
 In Settings under **Print Options**, choose a default style and width. **Compact** fits three columns within the page margins and reduces font sizes by two points, while **Full** uses the normal printable layout. A single Compact statblock is left-aligned. Previously saved Half settings fall back to Full.
 
-The section dividers and the ornaments at the beginning and end of each statblock scale proportionally to the selected width and print in black in the black-and-white style. The bottom ornament follows the final text, rather than the bottom of the page.
-
-In the bestiary, enable **Select** to choose multiple creatures. Review the selection beside the list (or using the review button on smaller screens), then use **Print** to print them together. Compact batches are sorted by rendered length, shortest first, and arranged in groups of up to three independent columns; long statblocks continue in the same column on subsequent pages, and the next group starts on a fresh page. Full statblocks each start on a new page. Selections remain when searching or filtering and are cleared when select mode is turned off.
+In the bestiary, enable **Select** to choose multiple creatures. Review the selection beside the list (or using the review button on smaller screens), then use **Print** to print them together. Compact batches are sorted shortest to longest, and arranged in groups of up to three columns; long statblocks continue in the same column on subsequent pages, and the next group starts on a fresh page. Full statblocks each start on a new page. Selections remain when searching or filtering and are cleared when select mode is turned off.
 
 ## Database backups
 
@@ -166,7 +164,13 @@ Each table value is an array of database rows. The example lists every table; th
 
 ![image](assets/homepage.png)
 
+![image](assets/sessionmode.png)
+
 ![image](assets/creaturelookup.png)
+
+![image](assets/print.png)
+
+![image](assets/multiprint.png)
 
 ![image](assets/creaturecreate.png)
 
@@ -177,6 +181,10 @@ Each table value is an array of database rows. The example lists every table; th
 ![image](assets/encounterdatabase.png)
 
 ![image](assets/encounterrunner.png)
+
+![image](assets/encountercomplete.png)
+
+![image](assets/encounterviewer.png)
 
 ![image](assets/playerinitiative.png)
 
@@ -207,9 +215,17 @@ Each table value is an array of database rows. The example lists every table; th
     <td><img src="assets/mobilespell.png" width="160" alt="Mobile combat runner"></td>
     <td><img src="assets/mobilespelldb.png" width="160" alt="Mobile settings"></td>
   </tr>
+  <tr>
+    <td><img src="assets/printdialog.png" width="160" alt="Mobile encounter builder"></td>
+    <td><img src="assets/mobilesessionpick.png" width="160" alt="Mobile encounter database"></td>
+    <td><img src="assets/mobilesession.png" width="160" alt="Mobile combat runner"></td>
+    <td><img src="assets/mobilemultiprint.png" width="160" alt="Mobile settings"></td>
+  </tr>
 </table>
 
 ## Json Structure
+
+The JSON formats supported by this importer are based on the 5etools bestiary and spell data files. You can import compatible data files from 5etools. However, you are responsible for ensuring that any data you download or import is content you are legally entitled to use, in accordance with applicable local laws.
 
 ### Bestiary
 
