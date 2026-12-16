@@ -82,8 +82,8 @@ To update, follow the same steps as to install and overwrite all of the old file
 
  1. Download GMDex-linux-x86_64_vX_X_X.tar.gz
  2. Extract the files to a location of your choice
- 3. Execute the file named GMDex or run install.sh to install the app
-To update, just replace all of the old files. Your database will be preserved.
+ 3. To add GMDex to your app menu, open the extracted `bundle` folder in a terminal and run `./install.sh`. You can also run `./GMDex` directly from that folder without installing.
+To update, extract the new archive and run its `bundle/install.sh` again. Your database will be preserved.
 My testing has been on Ubuntu 24.04.5 LTS
 
 ### Mac
@@ -111,6 +111,12 @@ flutter build macos --release     # macOS
 ```
 
 The build output is placed in the `build/` directory. Each target requires its platform's development tools; for example, Windows builds require Visual Studio with the Desktop development with C++ workload.
+
+To package the Linux bundle for release after building:
+
+```sh
+tar -czf GMDex-linux-x86_64_vX_X_X.tar.gz -C build/linux/x64/release bundle
+```
 
 ## Statblock printing
 
