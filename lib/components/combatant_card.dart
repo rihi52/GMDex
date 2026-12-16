@@ -20,6 +20,7 @@ class BuildCombatantCard extends StatelessWidget {
   final ValueChanged<int>? onQuantityChanged;
   final ValueChanged<bool>? onMaskedChanged;
   final ValueChanged<bool>? onAllyChanged;
+  final int initiativeRollVersion;
 
   final Combatant combatant;
 
@@ -33,10 +34,14 @@ class BuildCombatantCard extends StatelessWidget {
     this.onQuantityChanged,
     this.onMaskedChanged,
     this.onAllyChanged,
+    this.initiativeRollVersion = 0,
   });
 
   @override
   Widget build(BuildContext context) {
+    final cardColor = isCreature
+        ? (combatant.isAlly ? AppColors.cardAllyFill : AppColors.creatureCard)
+        : AppColors.playerCard;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.spacingSmall),
       child: ListTile(
@@ -50,11 +55,9 @@ class BuildCombatantCard extends StatelessWidget {
               ? 2
               : AppSpacing.spacingMedium,
         ),
-        tileColor: isCreature
-            ? (combatant.isAlly ? AppColors.cardAllyFill : AppColors.creatureCard)
-            : AppColors.playerCard,
+        tileColor: cardColor,
         selectedTileColor: isCreature && combatant.isAlly
-            ? AppColors.cardAllyFill
+            ? cardColor
             : AppColors.cardSelected,
         selectedColor: AppColors.accent,
         subtitle: Column(
@@ -90,10 +93,15 @@ class BuildCombatantCard extends StatelessWidget {
                     width: ResponsiveLayout.isMobilePlatform ? 60 : 75,
                     height: ResponsiveLayout.isMobilePlatform ? 45 : 60,
                     child: TextFormField(
+                      key: ValueKey(initiativeRollVersion),
                       maxLines: 1,
                       initialValue: combatant.initiative?.toString() ?? '',
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      keyboardType: const TextInputType.numberWithOptions(
+                        signed: true,
+                      ),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'^-?\d*$')),
+                      ],
                       style: Theme.of(context).textTheme.labelSmall,
                       decoration: InputDecoration(
                         border: OutlineInputBorder(),
@@ -179,10 +187,12 @@ class BuildCombatantCard extends StatelessWidget {
                     ),
                     const Text('Masked'),
                   ],
-                  _allyControl(combatant, (ally) {
-                    combatant.isAlly = ally;
-                    onAllyChanged?.call(ally);
-                  }),
+                  Expanded(
+                    child: _allyControl(combatant, (ally) {
+                      combatant.isAlly = ally;
+                      onAllyChanged?.call(ally);
+                    }),
+                  ),
                 ],
               ),
             _CombatantStatusSection(combatant: combatant),
@@ -193,7 +203,7 @@ class BuildCombatantCard extends StatelessWidget {
   }
 }
 
-Widget _allyControl(Combatant combatant, ValueChanged<bool> onChanged) {
+Widget _allyControl(Combatant combatant, ValueChanged<bool>? onChanged) {
   return Row(
     mainAxisSize: MainAxisSize.min,
     children: [
@@ -202,11 +212,13 @@ Widget _allyControl(Combatant combatant, ValueChanged<bool> onChanged) {
         value: combatant.isAlly,
         visualDensity: VisualDensity.compact,
         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        onChanged: (value) {
-          if (value != null) onChanged(value);
-        },
+        onChanged: onChanged == null
+            ? null
+            : (value) {
+                if (value != null) onChanged(value);
+              },
       ),
-      const Text('Ally'),
+      const Flexible(child: Text('Ally (Not in Calculator)')),
     ],
   );
 }
@@ -228,7 +240,11 @@ const statuses = {
   'Unconscious',
 };
 
-Widget _combatantStatuses(Combatant combatant, {VoidCallback? onChanged}) {
+Widget _combatantStatuses(
+  Combatant combatant, {
+  VoidCallback? onChanged,
+  bool readOnly = false,
+}) {
   void update(VoidCallback change) {
     change();
     onChanged?.call();
@@ -244,6 +260,7 @@ Widget _combatantStatuses(Combatant combatant, {VoidCallback? onChanged}) {
       label: statuses.lookup(label) ?? label,
       initiallySelected: selected,
       onChanged: onChanged,
+      enabled: !readOnly,
       fillColor: AppColors.primary,
       height: ResponsiveLayout.isMobilePlatform ? 25 : 30,
     );
@@ -276,6 +293,7 @@ Widget _combatantStatuses(Combatant combatant, {VoidCallback? onChanged}) {
         fillColor: AppColors.primary,
         height: 20,
         onChanged: (value) => update(() => combatant.exhaustionLevel = value),
+        enabled: !readOnly,
       ),
       status(
         label: 'Frightened',
@@ -334,18 +352,18 @@ Widget _combatantStatuses(Combatant combatant, {VoidCallback? onChanged}) {
       ),
       status(
         label: 'Disadvantange',
-        selected: combatant.isUnconscious,
-        onChanged: (value) => update(() => combatant.isUnconscious = value),
+        selected: combatant.isDisAdv,
+        onChanged: (value) => update(() => combatant.isDisAdv = value),
       ),
       status(
         label: 'Advantage',
-        selected: combatant.isUnconscious,
-        onChanged: (value) => update(() => combatant.isUnconscious = value),
+        selected: combatant.isAdv,
+        onChanged: (value) => update(() => combatant.isAdv = value),
       ),
       status(
         label: 'Cursed',
-        selected: combatant.isUnconscious,
-        onChanged: (value) => update(() => combatant.isUnconscious = value),
+        selected: combatant.isCursed,
+        onChanged: (value) => update(() => combatant.isCursed = value),
       ),
     ],
   );
@@ -353,10 +371,15 @@ Widget _combatantStatuses(Combatant combatant, {VoidCallback? onChanged}) {
 
 /// Collapsible list of conditions for one combatant.
 class _CombatantStatusSection extends StatefulWidget {
-  const _CombatantStatusSection({required this.combatant, this.onChanged});
+  const _CombatantStatusSection({
+    required this.combatant,
+    this.onChanged,
+    this.readOnly = false,
+  });
 
   final Combatant combatant;
   final VoidCallback? onChanged;
+  final bool readOnly;
 
   @override
   State<_CombatantStatusSection> createState() =>
@@ -413,6 +436,7 @@ class _CombatantStatusSectionState extends State<_CombatantStatusSection> {
       children: [
         _combatantStatuses(
           widget.combatant,
+          readOnly: widget.readOnly,
           onChanged: () {
             setState(() {});
             widget.onChanged?.call();
@@ -432,6 +456,7 @@ class RunCombatantCard extends StatefulWidget {
   final VoidCallback onDelete;
   final ValueChanged<int?> onInitiativeChanged;
   final VoidCallback? onCombatantChanged;
+  final bool readOnly;
 
   final Combatant combatant;
 
@@ -445,6 +470,7 @@ class RunCombatantCard extends StatefulWidget {
     required this.onDelete,
     required this.onInitiativeChanged,
     this.onCombatantChanged,
+    this.readOnly = false,
   });
 
   @override
@@ -494,6 +520,11 @@ class _RunCombatantCardState extends State<RunCombatantCard> {
 
   @override
   Widget build(BuildContext context) {
+    final cardColor = widget.isCreature
+        ? (widget.combatant.isAlly
+              ? AppColors.cardAllyFill
+              : AppColors.creatureCard)
+        : AppColors.playerCard;
     return ValueListenableBuilder<bool>(
       valueListenable: turnHighlightEnabled,
       builder: (context, highlightEnabled, _) => Padding(
@@ -511,14 +542,8 @@ class _RunCombatantCardState extends State<RunCombatantCard> {
           onTap: widget.onTap,
           visualDensity: const VisualDensity(vertical: -1),
           minVerticalPadding: 0,
-          tileColor: widget.isCreature
-              ? (widget.combatant.isAlly
-                    ? AppColors.cardAllyFill
-                    : AppColors.creatureCard)
-              : AppColors.playerCard,
-          selectedTileColor: widget.isCreature && widget.combatant.isAlly
-              ? AppColors.cardAllyFill
-              : AppColors.cardSelected,
+          tileColor: cardColor,
+          selectedTileColor: cardColor,
           selectedColor: AppColors.accent,
           shape: RoundedRectangleBorder(
             side: BorderSide(
@@ -534,19 +559,6 @@ class _RunCombatantCardState extends State<RunCombatantCard> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  ElevatedButton(
-                    onPressed: widget.onDelete,
-                    style: ElevatedButton.styleFrom(
-                      textStyle: Theme.of(context).textTheme.bodySmall,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: AppSpacing.spacingSmall,
-                      ),
-                      minimumSize: ResponsiveLayout.isMobilePlatform
-                          ? Size(36, 26)
-                          : Size(46, 36),
-                    ),
-                    child: const Icon(Icons.delete),
-                  ),
                   Padding(
                     padding: const EdgeInsets.only(
                       left: AppSpacing.spacingSmall,
@@ -556,6 +568,8 @@ class _RunCombatantCardState extends State<RunCombatantCard> {
                       width: ResponsiveLayout.isMobilePlatform ? 55 : 75,
                       child: TextFormField(
                         maxLines: 1,
+                        readOnly: widget.readOnly,
+                        onTap: widget.readOnly ? widget.onTap : null,
                         initialValue: widget.combatant.initiative.toString(),
                         keyboardType: TextInputType.number,
                         inputFormatters: [
@@ -571,10 +585,15 @@ class _RunCombatantCardState extends State<RunCombatantCard> {
                             value == null || value.trim().isEmpty
                             ? 'Initiative is required'
                             : null,
-                        onSaved: (value) => widget.combatant.initiative =
-                            int.tryParse(value!) ?? 0,
-                        onChanged: (value) =>
-                            widget.onInitiativeChanged(int.tryParse(value)),
+                        onSaved: widget.readOnly
+                            ? null
+                            : (value) => widget.combatant.initiative =
+                                  int.tryParse(value!) ?? 0,
+                        onChanged: widget.readOnly
+                            ? null
+                            : (value) => widget.onInitiativeChanged(
+                                int.tryParse(value),
+                              ),
                       ),
                     ),
                   ),
@@ -599,20 +618,26 @@ class _RunCombatantCardState extends State<RunCombatantCard> {
                                 child: TextFormField(
                                   key: const ValueKey('combatant-name-field'),
                                   initialValue: widget.combatant.name,
+                                  readOnly: widget.readOnly,
+                                  onTap: widget.readOnly ? widget.onTap : null,
                                   style: Theme.of(context).textTheme.bodySmall,
                                   decoration: const InputDecoration(
                                     isDense: true,
                                     border: OutlineInputBorder(),
                                   ),
-                                  onChanged: (name) {
-                                    widget.combatant.name = name;
-                                    widget.onCombatantChanged?.call();
-                                  },
-                                  onSaved: (name) {
-                                    if (name != null) {
-                                      widget.combatant.name = name;
-                                    }
-                                  },
+                                  onChanged: widget.readOnly
+                                      ? null
+                                      : (name) {
+                                          widget.combatant.name = name;
+                                          widget.onCombatantChanged?.call();
+                                        },
+                                  onSaved: widget.readOnly
+                                      ? null
+                                      : (name) {
+                                          if (name != null) {
+                                            widget.combatant.name = name;
+                                          }
+                                        },
                                 ),
                               ),
                             ),
@@ -633,13 +658,15 @@ class _RunCombatantCardState extends State<RunCombatantCard> {
                               visualDensity: VisualDensity.compact,
                               materialTapTargetSize:
                                   MaterialTapTargetSize.shrinkWrap,
-                              onChanged: (masked) {
-                                if (masked == null) return;
-                                setState(() {
-                                  widget.combatant.isUnmasked = !masked;
-                                });
-                                widget.onCombatantChanged?.call();
-                              },
+                              onChanged: widget.readOnly
+                                  ? null
+                                  : (masked) {
+                                      if (masked == null) return;
+                                      setState(() {
+                                        widget.combatant.isUnmasked = !masked;
+                                      });
+                                      widget.onCombatantChanged?.call();
+                                    },
                             ),
                             const Text('Masked'),
                           ],
@@ -656,6 +683,8 @@ class _RunCombatantCardState extends State<RunCombatantCard> {
                       child: TextFormField(
                         key: _hitPointsFieldKey,
                         controller: _hitPointsController,
+                        readOnly: widget.readOnly,
+                        onTap: widget.readOnly ? widget.onTap : null,
                         maxLines: 1,
                         keyboardType: TextInputType.text,
                         textInputAction: TextInputAction.done,
@@ -674,21 +703,32 @@ class _RunCombatantCardState extends State<RunCombatantCard> {
                             _evaluateHitPointExpression(value) == null
                             ? 'Enter a valid HP calculation'
                             : null,
-                        onFieldSubmitted: (_) => _normalizeHitPoints(),
-                        onChanged: (value) {
-                          final hitPoints = _evaluateHitPointExpression(value);
-                          if (hitPoints == null) return;
-                          widget.combatant.currentHitPoints = hitPoints;
-                          widget.onCombatantChanged?.call();
-                        },
-                        onSaved: (value) {
-                          final hitPoints = _evaluateHitPointExpression(value);
-                          if (hitPoints != null) {
-                            widget.combatant.currentHitPoints = hitPoints;
-                            _hitPointsController.text = hitPoints.toString();
-                            widget.onCombatantChanged?.call();
-                          }
-                        },
+                        onFieldSubmitted: widget.readOnly
+                            ? null
+                            : (_) => _normalizeHitPoints(),
+                        onChanged: widget.readOnly
+                            ? null
+                            : (value) {
+                                final hitPoints = _evaluateHitPointExpression(
+                                  value,
+                                );
+                                if (hitPoints == null) return;
+                                widget.combatant.currentHitPoints = hitPoints;
+                                widget.onCombatantChanged?.call();
+                              },
+                        onSaved: widget.readOnly
+                            ? null
+                            : (value) {
+                                final hitPoints = _evaluateHitPointExpression(
+                                  value,
+                                );
+                                if (hitPoints != null) {
+                                  widget.combatant.currentHitPoints = hitPoints;
+                                  _hitPointsController.text = hitPoints
+                                      .toString();
+                                  widget.onCombatantChanged?.call();
+                                }
+                              },
                       ),
                     ),
                   ),
@@ -699,10 +739,20 @@ class _RunCombatantCardState extends State<RunCombatantCard> {
                 ],
               ),
               if (widget.isCreature)
-                Row(children: [_allyControl(widget.combatant, _setAlly)]),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _allyControl(
+                        widget.combatant,
+                        widget.readOnly ? null : _setAlly,
+                      ),
+                    ),
+                  ],
+                ),
               _CombatantStatusSection(
                 combatant: widget.combatant,
                 onChanged: widget.onCombatantChanged,
+                readOnly: widget.readOnly,
               ),
             ],
           ),
@@ -785,22 +835,22 @@ class PlayerFacingCombatantCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Padding(
-                  padding: EdgeInsetsGeometry.symmetric(
-                    horizontal: AppSpacing.spacingMedium,
-                  ),
-                  child: ElevatedButton(
-                    onPressed: onDelete,
-                    style: ElevatedButton.styleFrom(
-                      textStyle: Theme.of(context).textTheme.bodySmall,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: AppSpacing.spacingSmall,
-                      ),
-                      minimumSize: Size(60, 40),
-                    ),
-                    child: const Icon(Icons.delete),
-                  ),
-                ),
+                // Padding(
+                //   padding: EdgeInsetsGeometry.symmetric(
+                //     horizontal: AppSpacing.spacingMedium,
+                //   ),
+                //   child: ElevatedButton(
+                //     onPressed: onDelete,
+                //     style: ElevatedButton.styleFrom(
+                //       textStyle: Theme.of(context).textTheme.bodySmall,
+                //       padding: EdgeInsets.symmetric(
+                //         horizontal: AppSpacing.spacingSmall,
+                //       ),
+                //       minimumSize: Size(60, 40),
+                //     ),
+                //     child: const Icon(Icons.delete),
+                //   ),
+                // ),
                 Padding(
                   padding: EdgeInsetsGeometry.only(
                     left: AppSpacing.spacingMedium,

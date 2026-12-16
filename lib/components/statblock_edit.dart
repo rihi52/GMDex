@@ -287,7 +287,10 @@ class _StatblockEditorForm extends State<StatblockEditorForm> {
         final firstAction = actions.indexWhere(
           (existing) => existing.type == ActionType.action,
         );
-        actions.insert(firstAction == -1 ? actions.length : firstAction, action);
+        actions.insert(
+          firstAction == -1 ? actions.length : firstAction,
+          action,
+        );
         _multiattackAction = action;
         _generatedMultiattackAction = action;
         _generatedMultiattackDescription = description;
@@ -399,1045 +402,1110 @@ class _StatblockEditorForm extends State<StatblockEditorForm> {
             borderRadius: BorderRadius.circular(AppSpacing.cornerRadiusMedium),
           ),
           padding: EdgeInsets.all(AppSpacing.spacingSmall),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: ElevatedButton(
-                  onPressed: _submit,
-                  child: Text(
-                    widget.isEditing ? 'Save' : 'Create',
+          child: FocusTraversalGroup(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: ElevatedButton(
+                    onPressed: _submit,
+                    child: Text(widget.isEditing ? 'Save' : 'Create'),
                   ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.spacingSmall),
-              HorizontalDivider(),
-              const SizedBox(height: AppSpacing.spacingSmall),
-              // StatblockSection(
-              //   child: ElevatedButton(onPressed: _submit, child: Text('Save')),
-              // ),
-              StatblockSection(
-                child: TextFormField(
-                  controller: _nameController,
-                  style: Theme.of(context).textTheme.titleLarge,
-                  decoration: InputDecoration(
-                    border: OutlineInputBorder(),
-                    labelText: "Name",
-                    labelStyle: Theme.of(context).textTheme.titleMedium,
+                const SizedBox(height: AppSpacing.spacingSmall),
+                HorizontalDivider(),
+                const SizedBox(height: AppSpacing.spacingSmall),
+                // StatblockSection(
+                //   child: ElevatedButton(onPressed: _submit, child: Text('Save')),
+                // ),
+                StatblockSection(
+                  child: TextFormField(
+                    controller: _nameController,
+                    style: Theme.of(context).textTheme.titleLarge,
+                    decoration: InputDecoration(
+                      border: OutlineInputBorder(),
+                      labelText: "Name",
+                      labelStyle: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    validator: (value) =>
+                        (value == null || value.trim().isEmpty)
+                        ? 'Name is required'
+                        : null,
+                    onSaved: (value) => _draft.name = value!,
                   ),
-                  validator: (value) => (value == null || value.trim().isEmpty)
-                      ? 'Name is required'
-                      : null,
-                  onSaved: (value) => _draft.name = value!,
                 ),
-              ),
-              StatblockSection(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: StatblockEditSmallText(
-                        maxLines: ResponsiveLayout.isMobilePlatform ? 2 : null,
-                        labelText: "Size",
-                        startingValue: c?.size,
-                        onSaved: (value) => _draft.size = value,
+                StatblockSection(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: StatblockEditSmallText(
+                          maxLines: ResponsiveLayout.isMobilePlatform
+                              ? 2
+                              : null,
+                          labelText: "Size",
+                          startingValue: c?.size,
+                          onSaved: (value) => _draft.size = value,
+                        ),
                       ),
-                    ),
-                    Expanded(
-                      child: StatblockEditSmallText(
-                        maxLines: ResponsiveLayout.isMobilePlatform ? 2 : null,
-                        labelText: "Type",
-                        startingValue: c?.type,
-                        onSaved: (value) => _draft.type = value,
+                      Expanded(
+                        child: StatblockEditSmallText(
+                          maxLines: ResponsiveLayout.isMobilePlatform
+                              ? 2
+                              : null,
+                          labelText: "Type",
+                          startingValue: c?.type,
+                          onSaved: (value) => _draft.type = value,
+                        ),
                       ),
-                    ),
-                    Expanded(
-                      child: StatblockEditSmallText(
-                        maxLines: ResponsiveLayout.isMobilePlatform ? 2 : null,
-                        labelText: "Alignment",
-                        startingValue: c?.alignment,
-                        onSaved: (value) => _draft.alignment = value,
+                      Expanded(
+                        child: StatblockEditSmallText(
+                          maxLines: ResponsiveLayout.isMobilePlatform
+                              ? 2
+                              : null,
+                          labelText: "Alignment",
+                          startingValue: c?.alignment,
+                          onSaved: (value) => _draft.alignment = value,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              StatblockSection(
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: StatblockEditSmallText(
-                            maxLines: ResponsiveLayout.isMobilePlatform ? 2 : null,
-                            labelText: "Armor Class",
-                            startingValue: c?.armorClass.ac.toString(),
-                            required: true,
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                            ],
-                            onSaved: (value) =>
-                                _draft.armorClass.ac = int.tryParse(value),
-                          ),
-                        ),
-                        Expanded(
-                          child: StatblockEditSmallText(
-                            maxLines: ResponsiveLayout.isMobilePlatform ? 2 : null,
-                            labelText: "Armor Type",
-                            startingValue: c?.armorClass.type,
-                            onSaved: (value) => _draft.armorClass.type = value,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: StatblockEditSmallText(
-                            labelText: "Hit Points",
-                            startingValue: c?.hitPoints.toString(),
-                            required: true,
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                            ],
-                            onSaved: (value) =>
-                                _draft.hitPoints = int.tryParse(value) ?? 0,
-                          ),
-                        ),
-                        Expanded(
-                          child: StatblockEditSmallText(
-                            labelText: "Formula (eg: 8d6 + 5)",
-                            startingValue: c?.hitPointFormula,
-                            onSaved: (value) => _draft.hitPointFormula = value,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: StatblockEditSmallText(
-                            labelText: "Walk Speed (ft)",
-                            startingValue: c?.speed.walk?.toString(),
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                            ],
-                            onSaved: (value) =>
-                                _draft.speed.walk = int.tryParse(value),
-                          ),
-                        ),
-                        Expanded(
-                          child: StatblockEditSmallText(
-                            labelText: "Fly Speed (ft)",
-                            startingValue: c?.speed.fly?.toString(),
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                            ],
-                            onSaved: (value) =>
-                                _draft.speed.fly = int.tryParse(value),
-                          ),
-                        ),
-                        Expanded(
-                          child: StatblockEditSmallText(
-                            labelText: "Climb Speed (ft)",
-                            startingValue: c?.speed.climb?.toString(),
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                            ],
-                            onSaved: (value) =>
-                                _draft.speed.climb = int.tryParse(value),
-                          ),
-                        ),
-                        Expanded(
-                          child: StatblockEditSmallText(
-                            labelText: "Swim Speed (ft)",
-                            startingValue: c?.speed.swim?.toString(),
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                            ],
-                            onSaved: (value) =>
-                                _draft.speed.swim = int.tryParse(value),
-                          ),
-                        ),
-                        Expanded(
-                          child: StatblockEditSmallText(
-                            labelText: "Burrow Speed (ft)",
-                            startingValue: c?.speed.burrow?.toString(),
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                            ],
-                            onSaved: (value) =>
-                                _draft.speed.burrow = int.tryParse(value),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              // ---------- RESPONSIVE SECTION (Wrap) ----------
-              StatblockSection(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    const double gap = AppSpacing.spacingMedium;
-                    final bool isNarrow = ResponsiveLayout.isNarrow(
-                      constraints.maxWidth,
-                      breakpoint: (columnWidth * 3) + (gap * 2),
-                    );
-
-                    // Width left over after three fixed columns and their gaps.
-                    final double remaining =
-                        constraints.maxWidth - (columnWidth * 3) - (gap * 2);
-
-                    // If the senses block fits on the same line, let it fill
-                    // the rest. Otherwise it wraps and gets a normal column
-                    // width (never wider than the available space).
-                    final double maxAvailable =
-                        constraints.maxWidth < columnWidth
-                        ? constraints.maxWidth
-                        : columnWidth;
-                    final double sensesWidth = remaining >= columnWidth * 2
-                        ? remaining - 50
-                        : maxAvailable;
-
-                    return Wrap(
-                      spacing: gap,
-                      runSpacing: gap,
-                      crossAxisAlignment: WrapCrossAlignment.start,
-                      children: [
-                        // ----- Column 1: ability scores + saving throws -----
-                        SizedBox(
-                          height: isNarrow ? null : checkBoxTableHeight,
-                          width: isNarrow ? null : columnWidth,
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              StatblockLabelRow(
-                                dataOne: 'Score',
-                                dataTwo: 'Proficient',
-                                alignment: TextAlign.center,
-                                width: smallBoxWidth,
-                              ),
-                              Row(
-                                children: [
-                                  StatblockEditSmallText(
-                                    width: smallBoxWidth,
-                                    labelText: "Str",
-                                    startingValue: c?.abilityScores.strength
-                                        .toString(),
-                                    keyboardType: TextInputType.number,
-                                    inputFormatters: [
-                                      FilteringTextInputFormatter.digitsOnly,
-                                    ],
-                                    onSaved: (value) =>
-                                        _draft.abilityScores.strength =
-                                            int.tryParse(value) ?? 0,
-                                  ),
-                                  SizedBox(
-                                    width: smallBoxWidth,
-                                    child: StatblockCheckbox(
-                                      initialValue:
-                                          c?.savingThrows.isStrProf ??
-                                          isStrChecked,
-                                      onChanged: (value) {
-                                        setState(() {
-                                          isStrChecked = value;
-                                        });
-                                      },
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Row(
-                                children: [
-                                  StatblockEditSmallText(
-                                    width: smallBoxWidth,
-                                    labelText: "Dex",
-                                    startingValue: c?.abilityScores.dexterity
-                                        .toString(),
-                                    keyboardType: TextInputType.number,
-                                    inputFormatters: [
-                                      FilteringTextInputFormatter.digitsOnly,
-                                    ],
-                                    onSaved: (value) =>
-                                        _draft.abilityScores.dexterity =
-                                            int.tryParse(value) ?? 0,
-                                  ),
-                                  SizedBox(
-                                    width: smallBoxWidth,
-                                    child: StatblockCheckbox(
-                                      initialValue:
-                                          c?.savingThrows.isDexProf ??
-                                          isDexChecked,
-                                      onChanged: (value) {
-                                        setState(() {
-                                          isDexChecked = value;
-                                        });
-                                      },
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Row(
-                                children: [
-                                  StatblockEditSmallText(
-                                    width: smallBoxWidth,
-                                    labelText: "Con",
-                                    startingValue: c?.abilityScores.constitution
-                                        .toString(),
-                                    keyboardType: TextInputType.number,
-                                    inputFormatters: [
-                                      FilteringTextInputFormatter.digitsOnly,
-                                    ],
-                                    onSaved: (value) =>
-                                        _draft.abilityScores.constitution =
-                                            int.tryParse(value) ?? 0,
-                                  ),
-                                  SizedBox(
-                                    width: smallBoxWidth,
-                                    child: StatblockCheckbox(
-                                      initialValue:
-                                          c?.savingThrows.isConProf ??
-                                          isConChecked,
-                                      onChanged: (value) {
-                                        setState(() {
-                                          isConChecked = value;
-                                        });
-                                      },
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Row(
-                                children: [
-                                  StatblockEditSmallText(
-                                    width: smallBoxWidth,
-                                    labelText: "Int",
-                                    startingValue: c?.abilityScores.intelligence
-                                        .toString(),
-                                    keyboardType: TextInputType.number,
-                                    inputFormatters: [
-                                      FilteringTextInputFormatter.digitsOnly,
-                                    ],
-                                    onSaved: (value) =>
-                                        _draft.abilityScores.intelligence =
-                                            int.tryParse(value) ?? 0,
-                                  ),
-                                  SizedBox(
-                                    width: smallBoxWidth,
-                                    child: StatblockCheckbox(
-                                      initialValue:
-                                          c?.savingThrows.isIntProf ??
-                                          isIntChecked,
-                                      onChanged: (value) {
-                                        setState(() {
-                                          isIntChecked = value;
-                                        });
-                                      },
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Row(
-                                children: [
-                                  StatblockEditSmallText(
-                                    width: smallBoxWidth,
-                                    labelText: "Wis",
-                                    startingValue: c?.abilityScores.wisdom
-                                        .toString(),
-                                    keyboardType: TextInputType.number,
-                                    inputFormatters: [
-                                      FilteringTextInputFormatter.digitsOnly,
-                                    ],
-                                    onSaved: (value) =>
-                                        _draft.abilityScores.wisdom =
-                                            int.tryParse(value) ?? 0,
-                                  ),
-                                  SizedBox(
-                                    width: smallBoxWidth,
-                                    child: StatblockCheckbox(
-                                      initialValue:
-                                          c?.savingThrows.isWisProf ??
-                                          isWisChecked,
-                                      onChanged: (value) {
-                                        setState(() {
-                                          isWisChecked = value;
-                                        });
-                                      },
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              Row(
-                                children: [
-                                  StatblockEditSmallText(
-                                    width: smallBoxWidth,
-                                    labelText: "Cha",
-                                    startingValue: c?.abilityScores.charisma
-                                        .toString(),
-                                    keyboardType: TextInputType.number,
-                                    inputFormatters: [
-                                      FilteringTextInputFormatter.digitsOnly,
-                                    ],
-                                    onSaved: (value) =>
-                                        _draft.abilityScores.charisma =
-                                            int.tryParse(value) ?? 0,
-                                  ),
-                                  SizedBox(
-                                    width: smallBoxWidth,
-                                    child: StatblockCheckbox(
-                                      initialValue:
-                                          c?.savingThrows.isChaProf ??
-                                          isChaChecked,
-                                      onChanged: (value) {
-                                        setState(() {
-                                          isChaChecked = value;
-                                        });
-                                      },
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              if (isNarrow) HorizontalDivider(),
-                            ],
-                          ),
-                        ),
-                        if (!isNarrow || remaining >= columnWidth)
-                          StatblockVerticalDivider(height: checkBoxTableHeight),
-                        // ----- Column 2: skills (first half) -----
-                        SizedBox(
-                          height: isNarrow ? null : checkBoxTableHeight,
-                          width: isNarrow ? null : columnWidth,
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              StatblockLabelRow(
-                                dataOne: 'Skill',
-                                dataTwo: 'Proficient',
-                                alignment: TextAlign.center,
-                                width: smallBoxWidth,
-                              ),
-                              StatblockCheckboxRow(
-                                label: 'Acrobatics',
-                                initalValue:
-                                    c?.skills?.isAcrobaticsProf ?? isAcrobatics,
-                                width: smallBoxWidth,
-                                onChanged: (value) => setState(() {
-                                  isAcrobatics = value;
-                                }),
-                              ),
-                              StatblockCheckboxRow(
-                                label: 'Animal Handling',
-                                initalValue:
-                                    c?.skills?.isAnimalHandlingProf ??
-                                    isAnimalHandling,
-                                width: smallBoxWidth,
-                                onChanged: (value) => setState(() {
-                                  isAnimalHandling = value;
-                                }),
-                              ),
-                              StatblockCheckboxRow(
-                                label: 'Arcana',
-                                initalValue:
-                                    c?.skills?.isArcanaProf ?? isArcana,
-                                width: smallBoxWidth,
-                                onChanged: (value) => setState(() {
-                                  isArcana = value;
-                                }),
-                              ),
-                              StatblockCheckboxRow(
-                                label: 'Athletics',
-                                initalValue:
-                                    c?.skills?.isAthleticsProf ?? isAthletics,
-                                width: smallBoxWidth,
-                                onChanged: (value) => setState(() {
-                                  isAthletics = value;
-                                }),
-                              ),
-                              StatblockCheckboxRow(
-                                label: 'Deception',
-                                initalValue:
-                                    c?.skills?.isDeceptionProf ?? isDeception,
-                                width: smallBoxWidth,
-                                onChanged: (value) => setState(() {
-                                  isDeception = value;
-                                }),
-                              ),
-                              StatblockCheckboxRow(
-                                label: 'History',
-                                initalValue:
-                                    c?.skills?.isHistoryProf ?? isHistory,
-                                width: smallBoxWidth,
-                                onChanged: (value) => setState(() {
-                                  isHistory = value;
-                                }),
-                              ),
-                              StatblockCheckboxRow(
-                                label: 'Insight',
-                                initalValue:
-                                    c?.skills?.isInsightProf ?? isInsight,
-                                width: smallBoxWidth,
-                                onChanged: (value) => setState(() {
-                                  isInsight = value;
-                                }),
-                              ),
-                              StatblockCheckboxRow(
-                                label: 'Intimidation',
-                                initalValue:
-                                    c?.skills?.isIntimidationProf ??
-                                    isIntimidation,
-                                width: smallBoxWidth,
-                                onChanged: (value) => setState(() {
-                                  isIntimidation = value;
-                                }),
-                              ),
-                              StatblockCheckboxRow(
-                                label: 'Investigation',
-                                initalValue:
-                                    c?.skills?.isInvestigationProf ??
-                                    isInvestigation,
-                                width: smallBoxWidth,
-                                onChanged: (value) => setState(() {
-                                  isInvestigation = value;
-                                }),
-                              ),
-                              if (isNarrow) ...[
-                                StatblockCheckboxRow(
-                                  label: 'Medicine',
-                                  initalValue:
-                                      c?.skills?.isMedicineProf ?? isMedicine,
-                                  width: smallBoxWidth,
-                                  onChanged: (value) => setState(() {
-                                    isMedicine = value;
-                                  }),
-                                ),
-                                StatblockCheckboxRow(
-                                  label: 'Nature',
-                                  initalValue:
-                                      c?.skills?.isNatureProf ?? isNature,
-                                  width: smallBoxWidth,
-                                  onChanged: (value) => setState(() {
-                                    isNature = value;
-                                  }),
-                                ),
-                                StatblockCheckboxRow(
-                                  label: 'Perception',
-                                  initalValue:
-                                      c?.skills?.isPerceptionProf ??
-                                      isPerception,
-                                  width: smallBoxWidth,
-                                  onChanged: (value) => setState(() {
-                                    isPerception = value;
-                                  }),
-                                ),
-                                StatblockCheckboxRow(
-                                  label: 'Performance',
-                                  initalValue:
-                                      c?.skills?.isPerformanceProf ??
-                                      isPerformance,
-                                  width: smallBoxWidth,
-                                  onChanged: (value) => setState(() {
-                                    isPerformance = value;
-                                  }),
-                                ),
-                                StatblockCheckboxRow(
-                                  label: 'Persuasion',
-                                  initalValue:
-                                      c?.skills?.isPersuasionProf ??
-                                      isPersuasion,
-                                  width: smallBoxWidth,
-                                  onChanged: (value) => setState(() {
-                                    isPersuasion = value;
-                                  }),
-                                ),
-                                StatblockCheckboxRow(
-                                  label: 'Religion',
-                                  initalValue:
-                                      c?.skills?.isReligionProf ?? isReligion,
-                                  width: smallBoxWidth,
-                                  onChanged: (value) => setState(() {
-                                    isReligion = value;
-                                  }),
-                                ),
-                                StatblockCheckboxRow(
-                                  label: 'Sleight of Hand',
-                                  initalValue:
-                                      c?.skills?.isSleightOfHandProf ??
-                                      isSleightHand,
-                                  width: smallBoxWidth,
-                                  onChanged: (value) => setState(() {
-                                    isSleightHand = value;
-                                  }),
-                                ),
-                                StatblockCheckboxRow(
-                                  label: 'Stealth',
-                                  initalValue:
-                                      c?.skills?.isStealthProf ?? isStealth,
-                                  width: smallBoxWidth,
-                                  onChanged: (value) => setState(() {
-                                    isStealth = value;
-                                  }),
-                                ),
-                                StatblockCheckboxRow(
-                                  label: 'Survival',
-                                  initalValue:
-                                      c?.skills?.isSurvivalProf ?? isSurvival,
-                                  width: smallBoxWidth,
-                                  onChanged: (value) => setState(() {
-                                    isSurvival = value;
-                                  }),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                        if (!isNarrow || remaining >= columnWidth)
-                          StatblockVerticalDivider(height: checkBoxTableHeight),
-                        // ----- Column 3: skills (second half) -----
-                        if (!isNarrow)
-                          SizedBox(
-                            height: checkBoxTableHeight,
-                            width: columnWidth,
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.start,
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                if (!isNarrow)
-                                  StatblockLabelRow(
-                                    dataOne: 'Skill',
-                                    dataTwo: 'Proficient',
-                                    alignment: TextAlign.center,
-                                    width: smallBoxWidth,
-                                  ),
-                                StatblockCheckboxRow(
-                                  label: 'Medicine',
-                                  initalValue:
-                                      c?.skills?.isMedicineProf ?? isMedicine,
-                                  width: smallBoxWidth,
-                                  onChanged: (value) => setState(() {
-                                    isMedicine = value;
-                                  }),
-                                ),
-                                StatblockCheckboxRow(
-                                  label: 'Nature',
-                                  initalValue:
-                                      c?.skills?.isNatureProf ?? isNature,
-                                  width: smallBoxWidth,
-                                  onChanged: (value) => setState(() {
-                                    isNature = value;
-                                  }),
-                                ),
-                                StatblockCheckboxRow(
-                                  label: 'Perception',
-                                  initalValue:
-                                      c?.skills?.isPerceptionProf ??
-                                      isPerception,
-                                  width: smallBoxWidth,
-                                  onChanged: (value) => setState(() {
-                                    isPerception = value;
-                                  }),
-                                ),
-                                StatblockCheckboxRow(
-                                  label: 'Performance',
-                                  initalValue:
-                                      c?.skills?.isPerformanceProf ??
-                                      isPerformance,
-                                  width: smallBoxWidth,
-                                  onChanged: (value) => setState(() {
-                                    isPerformance = value;
-                                  }),
-                                ),
-                                StatblockCheckboxRow(
-                                  label: 'Persuasion',
-                                  initalValue:
-                                      c?.skills?.isPersuasionProf ??
-                                      isPersuasion,
-                                  width: smallBoxWidth,
-                                  onChanged: (value) => setState(() {
-                                    isPersuasion = value;
-                                  }),
-                                ),
-                                StatblockCheckboxRow(
-                                  label: 'Religion',
-                                  initalValue:
-                                      c?.skills?.isReligionProf ?? isReligion,
-                                  width: smallBoxWidth,
-                                  onChanged: (value) => setState(() {
-                                    isReligion = value;
-                                  }),
-                                ),
-                                StatblockCheckboxRow(
-                                  label: 'Sleight of Hand',
-                                  initalValue:
-                                      c?.skills?.isSleightOfHandProf ??
-                                      isSleightHand,
-                                  width: smallBoxWidth,
-                                  onChanged: (value) => setState(() {
-                                    isSleightHand = value;
-                                  }),
-                                ),
-                                StatblockCheckboxRow(
-                                  label: 'Stealth',
-                                  initalValue:
-                                      c?.skills?.isStealthProf ?? isStealth,
-                                  width: smallBoxWidth,
-                                  onChanged: (value) => setState(() {
-                                    isStealth = value;
-                                  }),
-                                ),
-                                StatblockCheckboxRow(
-                                  label: 'Survival',
-                                  initalValue:
-                                      c?.skills?.isSurvivalProf ?? isSurvival,
-                                  width: smallBoxWidth,
-                                  onChanged: (value) => setState(() {
-                                    isSurvival = value;
-                                  }),
-                                ),
-                              ],
-                            ),
-                          ),
-                        if (!isNarrow)
-                          StatblockVerticalDivider(height: checkBoxTableHeight),
-                        HorizontalDivider(),
-                        // ----- Block 4: Damage vulnerability / resist / immune / condition immune -----
-                        SizedBox(
-                          height: checkBoxTableHeight,
-                          width: isNarrow ? null : double.infinity,
-                          // width: isNarrow ? null : sensesWidth > remaining ? double.infinity : sensesWidth,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                flex: 4,
-                                child: StatblockEditSmallText(
-                                  labelText: 'Damage Vulnerabilities',
-                                  startingValue: c?.damageVulnerable,
-                                  onSaved: (value) =>
-                                      _draft.damageVulnerable = value,
-                                  maxLines: isNarrow ? 4 : 6,
-                                ),
-                              ),
-                              Expanded(
-                                flex: 4,
-                                child: StatblockEditSmallText(
-                                  labelText: 'Damage Resistances',
-                                  startingValue: c?.damageResist,
-                                  onSaved: (value) =>
-                                      _draft.damageResist = value,
-                                  maxLines: isNarrow ? 4 : 6,
-                                ),
-                              ),
-                              Expanded(
-                                flex: 2,
-                                child: StatblockEditSmallText(
-                                  labelText: 'Damage Immunities',
-                                  startingValue: c?.damageImmune,
-                                  onSaved: (value) =>
-                                      _draft.damageImmune = value,
-                                ),
-                              ),
-                              Expanded(
-                                flex: 2,
-                                child: StatblockEditSmallText(
-                                  labelText: 'Condition Immunities',
-                                  startingValue: c?.conditionImmune,
-                                  onSaved: (value) =>
-                                      _draft.conditionImmune = value,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        // if (remaining >= columnWidth)
-                        //   StatblockVerticalDivider(height: checkBoxTableHeight),
-                        HorizontalDivider(),
-                        // ----- Block 5: senses / languages / CR -----
-                        SizedBox(
-                          height: checkBoxTableHeight,
-                          width: isNarrow ? null : double.infinity,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                flex: 4,
-                                child: StatblockEditSmallText(
-                                  labelText: 'Senses',
-                                  startingValue: c?.senses.toString(),
-                                  onSaved: (value) => _draft.senses = value,
-                                  maxLines: isNarrow ? 4 : 6,
-                                ),
-                              ),
-                              Expanded(
-                                flex: 4,
-                                child: StatblockEditSmallText(
-                                  labelText: 'Languages',
-                                  startingValue: c?.languages.toString(),
-                                  onSaved: (value) => _draft.languages = value,
-                                  maxLines: isNarrow ? 4 : 6,
-                                ),
-                              ),
-                              Expanded(
-                                flex: 2,
-                                child: StatblockEditSmallText(
-                                  labelText: 'Challenge Rating',
-                                  startingValue: c?.challengeRating.cr
-                                      .toString(),
-                                  keyboardType: TextInputType.text,
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.allow(
-                                      RegExp(r'[0-9/]'),
-                                    ),
-                                  ],
-                                  onSaved: (value) =>
-                                      _draft.challengeRating.cr = value,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-              // ---------- END RESPONSIVE SECTION ----------
-              StatblockSection(
-                child: SpellCastingTile(
-                  creatureDraft: _draft,
-                  creature: c,
-                  onSaved: (value) => _draft.spellCasting!.name = value,
-                ),
-              ),
-              StatblockSection(
-                child: InnateSpellCastingTile(creatureDraft: _draft),
-              ),
-              StatblockSection(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.start,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Padding(
-                          padding: EdgeInsetsGeometry.symmetric(
-                            horizontal: AppSpacing.spacingSmall,
-                            vertical: AppSpacing.spacingSmall,
-                          ),
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              minimumSize: Size(buttonWidth, buttonHeight),
-                            ),
-                            onPressed: _addTrait,
-                            child: Text(
-                              '+',
-                              style: Theme.of(context).textTheme.labelMedium,
-                            ),
-                          ),
-                        ),
-                        SizedBox(
-                          height: 50,
-                          child: Center(
-                            child: Text(
-                              'Traits',
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    ..._draft.traits!.map((trait) {
-                      return Column(
-                        key: ObjectKey(trait),
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                StatblockSection(
+                  child: Column(
+                    children: [
+                      Row(
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: StatblockEditSmallText(
-                                  labelText: 'Name',
-                                  startingValue: trait.name,
-                                  onSaved: (value) => trait.name = value,
+                          Expanded(
+                            child: StatblockEditSmallText(
+                              maxLines: ResponsiveLayout.isMobilePlatform
+                                  ? 2
+                                  : null,
+                              labelText: "Armor Class",
+                              startingValue: c?.armorClass.ac.toString(),
+                              required: true,
+                              keyboardType: TextInputType.number,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              onSaved: (value) =>
+                                  _draft.armorClass.ac = int.tryParse(value),
+                            ),
+                          ),
+                          Expanded(
+                            child: StatblockEditSmallText(
+                              maxLines: ResponsiveLayout.isMobilePlatform
+                                  ? 2
+                                  : null,
+                              labelText: "Armor Type",
+                              startingValue: c?.armorClass.type,
+                              onSaved: (value) =>
+                                  _draft.armorClass.type = value,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: StatblockEditSmallText(
+                              labelText: "Hit Points",
+                              startingValue: c?.hitPoints.toString(),
+                              required: true,
+                              keyboardType: TextInputType.number,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              onSaved: (value) =>
+                                  _draft.hitPoints = int.tryParse(value) ?? 0,
+                            ),
+                          ),
+                          Expanded(
+                            child: StatblockEditSmallText(
+                              labelText: "Formula (eg: 8d6 + 5)",
+                              startingValue: c?.hitPointFormula,
+                              onSaved: (value) =>
+                                  _draft.hitPointFormula = value,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: StatblockEditSmallText(
+                              labelText: "Walk Speed (ft)",
+                              startingValue: c?.speed.walk?.toString(),
+                              keyboardType: TextInputType.number,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              onSaved: (value) =>
+                                  _draft.speed.walk = int.tryParse(value),
+                            ),
+                          ),
+                          Expanded(
+                            child: StatblockEditSmallText(
+                              labelText: "Fly Speed (ft)",
+                              startingValue: c?.speed.fly?.toString(),
+                              keyboardType: TextInputType.number,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              onSaved: (value) =>
+                                  _draft.speed.fly = int.tryParse(value),
+                            ),
+                          ),
+                          Expanded(
+                            child: StatblockEditSmallText(
+                              labelText: "Climb Speed (ft)",
+                              startingValue: c?.speed.climb?.toString(),
+                              keyboardType: TextInputType.number,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              onSaved: (value) =>
+                                  _draft.speed.climb = int.tryParse(value),
+                            ),
+                          ),
+                          Expanded(
+                            child: StatblockEditSmallText(
+                              labelText: "Swim Speed (ft)",
+                              startingValue: c?.speed.swim?.toString(),
+                              keyboardType: TextInputType.number,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              onSaved: (value) =>
+                                  _draft.speed.swim = int.tryParse(value),
+                            ),
+                          ),
+                          Expanded(
+                            child: StatblockEditSmallText(
+                              labelText: "Burrow Speed (ft)",
+                              startingValue: c?.speed.burrow?.toString(),
+                              keyboardType: TextInputType.number,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              onSaved: (value) =>
+                                  _draft.speed.burrow = int.tryParse(value),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                // ---------- RESPONSIVE SECTION (Wrap) ----------
+                StatblockSection(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      const double gap = AppSpacing.spacingMedium;
+                      final bool isNarrow = ResponsiveLayout.isNarrow(
+                        constraints.maxWidth,
+                        breakpoint: (columnWidth * 3) + (gap * 2),
+                      );
+
+                      // Width left over after three fixed columns and their gaps.
+                      final double remaining =
+                          constraints.maxWidth - (columnWidth * 3) - (gap * 2);
+
+                      // If the senses block fits on the same line, let it fill
+                      // the rest. Otherwise it wraps and gets a normal column
+                      // width (never wider than the available space).
+                      final double maxAvailable =
+                          constraints.maxWidth < columnWidth
+                          ? constraints.maxWidth
+                          : columnWidth;
+                      final double sensesWidth = remaining >= columnWidth * 2
+                          ? remaining - 50
+                          : maxAvailable;
+
+                      return FocusTraversalGroup(
+                        child: Wrap(
+                          spacing: gap,
+                          runSpacing: gap,
+                          crossAxisAlignment: WrapCrossAlignment.start,
+                          children: [
+                            // ----- Column 1: ability scores + saving throws -----
+                            SizedBox(
+                              height: isNarrow ? null : checkBoxTableHeight,
+                              width: isNarrow ? null : columnWidth,
+                              child: FocusTraversalGroup(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    StatblockLabelRow(
+                                      dataOne: 'Score',
+                                      dataTwo: 'Proficient',
+                                      alignment: TextAlign.center,
+                                      width: smallBoxWidth,
+                                    ),
+                                    Row(
+                                      children: [
+                                        StatblockEditSmallText(
+                                          width: smallBoxWidth,
+                                          labelText: "Str",
+                                          startingValue: c
+                                              ?.abilityScores
+                                              .strength
+                                              .toString(),
+                                          keyboardType: TextInputType.number,
+                                          inputFormatters: [
+                                            FilteringTextInputFormatter
+                                                .digitsOnly,
+                                          ],
+                                          onSaved: (value) =>
+                                              _draft.abilityScores.strength =
+                                                  int.tryParse(value) ?? 0,
+                                        ),
+                                        SizedBox(
+                                          width: smallBoxWidth,
+                                          child: StatblockCheckbox(
+                                            initialValue:
+                                                c?.savingThrows.isStrProf ??
+                                                isStrChecked,
+                                            onChanged: (value) {
+                                              setState(() {
+                                                isStrChecked = value;
+                                              });
+                                            },
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    Row(
+                                      children: [
+                                        StatblockEditSmallText(
+                                          width: smallBoxWidth,
+                                          labelText: "Dex",
+                                          startingValue: c
+                                              ?.abilityScores
+                                              .dexterity
+                                              .toString(),
+                                          keyboardType: TextInputType.number,
+                                          inputFormatters: [
+                                            FilteringTextInputFormatter
+                                                .digitsOnly,
+                                          ],
+                                          onSaved: (value) =>
+                                              _draft.abilityScores.dexterity =
+                                                  int.tryParse(value) ?? 0,
+                                        ),
+                                        SizedBox(
+                                          width: smallBoxWidth,
+                                          child: StatblockCheckbox(
+                                            initialValue:
+                                                c?.savingThrows.isDexProf ??
+                                                isDexChecked,
+                                            onChanged: (value) {
+                                              setState(() {
+                                                isDexChecked = value;
+                                              });
+                                            },
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    Row(
+                                      children: [
+                                        StatblockEditSmallText(
+                                          width: smallBoxWidth,
+                                          labelText: "Con",
+                                          startingValue: c
+                                              ?.abilityScores
+                                              .constitution
+                                              .toString(),
+                                          keyboardType: TextInputType.number,
+                                          inputFormatters: [
+                                            FilteringTextInputFormatter
+                                                .digitsOnly,
+                                          ],
+                                          onSaved: (value) =>
+                                              _draft
+                                                      .abilityScores
+                                                      .constitution =
+                                                  int.tryParse(value) ?? 0,
+                                        ),
+                                        SizedBox(
+                                          width: smallBoxWidth,
+                                          child: StatblockCheckbox(
+                                            initialValue:
+                                                c?.savingThrows.isConProf ??
+                                                isConChecked,
+                                            onChanged: (value) {
+                                              setState(() {
+                                                isConChecked = value;
+                                              });
+                                            },
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    Row(
+                                      children: [
+                                        StatblockEditSmallText(
+                                          width: smallBoxWidth,
+                                          labelText: "Int",
+                                          startingValue: c
+                                              ?.abilityScores
+                                              .intelligence
+                                              .toString(),
+                                          keyboardType: TextInputType.number,
+                                          inputFormatters: [
+                                            FilteringTextInputFormatter
+                                                .digitsOnly,
+                                          ],
+                                          onSaved: (value) =>
+                                              _draft
+                                                      .abilityScores
+                                                      .intelligence =
+                                                  int.tryParse(value) ?? 0,
+                                        ),
+                                        SizedBox(
+                                          width: smallBoxWidth,
+                                          child: StatblockCheckbox(
+                                            initialValue:
+                                                c?.savingThrows.isIntProf ??
+                                                isIntChecked,
+                                            onChanged: (value) {
+                                              setState(() {
+                                                isIntChecked = value;
+                                              });
+                                            },
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    Row(
+                                      children: [
+                                        StatblockEditSmallText(
+                                          width: smallBoxWidth,
+                                          labelText: "Wis",
+                                          startingValue: c?.abilityScores.wisdom
+                                              .toString(),
+                                          keyboardType: TextInputType.number,
+                                          inputFormatters: [
+                                            FilteringTextInputFormatter
+                                                .digitsOnly,
+                                          ],
+                                          onSaved: (value) =>
+                                              _draft.abilityScores.wisdom =
+                                                  int.tryParse(value) ?? 0,
+                                        ),
+                                        SizedBox(
+                                          width: smallBoxWidth,
+                                          child: StatblockCheckbox(
+                                            initialValue:
+                                                c?.savingThrows.isWisProf ??
+                                                isWisChecked,
+                                            onChanged: (value) {
+                                              setState(() {
+                                                isWisChecked = value;
+                                              });
+                                            },
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    Row(
+                                      children: [
+                                        StatblockEditSmallText(
+                                          width: smallBoxWidth,
+                                          labelText: "Cha",
+                                          startingValue: c
+                                              ?.abilityScores
+                                              .charisma
+                                              .toString(),
+                                          keyboardType: TextInputType.number,
+                                          inputFormatters: [
+                                            FilteringTextInputFormatter
+                                                .digitsOnly,
+                                          ],
+                                          onSaved: (value) =>
+                                              _draft.abilityScores.charisma =
+                                                  int.tryParse(value) ?? 0,
+                                        ),
+                                        SizedBox(
+                                          width: smallBoxWidth,
+                                          child: StatblockCheckbox(
+                                            initialValue:
+                                                c?.savingThrows.isChaProf ??
+                                                isChaChecked,
+                                            onChanged: (value) {
+                                              setState(() {
+                                                isChaChecked = value;
+                                              });
+                                            },
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    if (isNarrow) HorizontalDivider(),
+                                  ],
                                 ),
                               ),
-                              Padding(
-                                padding: EdgeInsetsGeometry.symmetric(
-                                  horizontal: AppSpacing.spacingSmall,
-                                  vertical: AppSpacing.spacingSmall,
+                            ),
+                            if (!isNarrow || remaining >= columnWidth)
+                              StatblockVerticalDivider(
+                                height: checkBoxTableHeight,
+                              ),
+                            // ----- Column 2: skills (first half) -----
+                            SizedBox(
+                              height: isNarrow ? null : checkBoxTableHeight,
+                              width: isNarrow ? null : columnWidth,
+                              child: FocusTraversalGroup(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    StatblockLabelRow(
+                                      dataOne: 'Skill',
+                                      dataTwo: 'Proficient',
+                                      alignment: TextAlign.center,
+                                      width: smallBoxWidth,
+                                    ),
+                                    StatblockCheckboxRow(
+                                      label: 'Acrobatics',
+                                      initalValue:
+                                          c?.skills?.isAcrobaticsProf ??
+                                          isAcrobatics,
+                                      width: smallBoxWidth,
+                                      onChanged: (value) => setState(() {
+                                        isAcrobatics = value;
+                                      }),
+                                    ),
+                                    StatblockCheckboxRow(
+                                      label: 'Animal Handling',
+                                      initalValue:
+                                          c?.skills?.isAnimalHandlingProf ??
+                                          isAnimalHandling,
+                                      width: smallBoxWidth,
+                                      onChanged: (value) => setState(() {
+                                        isAnimalHandling = value;
+                                      }),
+                                    ),
+                                    StatblockCheckboxRow(
+                                      label: 'Arcana',
+                                      initalValue:
+                                          c?.skills?.isArcanaProf ?? isArcana,
+                                      width: smallBoxWidth,
+                                      onChanged: (value) => setState(() {
+                                        isArcana = value;
+                                      }),
+                                    ),
+                                    StatblockCheckboxRow(
+                                      label: 'Athletics',
+                                      initalValue:
+                                          c?.skills?.isAthleticsProf ??
+                                          isAthletics,
+                                      width: smallBoxWidth,
+                                      onChanged: (value) => setState(() {
+                                        isAthletics = value;
+                                      }),
+                                    ),
+                                    StatblockCheckboxRow(
+                                      label: 'Deception',
+                                      initalValue:
+                                          c?.skills?.isDeceptionProf ??
+                                          isDeception,
+                                      width: smallBoxWidth,
+                                      onChanged: (value) => setState(() {
+                                        isDeception = value;
+                                      }),
+                                    ),
+                                    StatblockCheckboxRow(
+                                      label: 'History',
+                                      initalValue:
+                                          c?.skills?.isHistoryProf ?? isHistory,
+                                      width: smallBoxWidth,
+                                      onChanged: (value) => setState(() {
+                                        isHistory = value;
+                                      }),
+                                    ),
+                                    StatblockCheckboxRow(
+                                      label: 'Insight',
+                                      initalValue:
+                                          c?.skills?.isInsightProf ?? isInsight,
+                                      width: smallBoxWidth,
+                                      onChanged: (value) => setState(() {
+                                        isInsight = value;
+                                      }),
+                                    ),
+                                    StatblockCheckboxRow(
+                                      label: 'Intimidation',
+                                      initalValue:
+                                          c?.skills?.isIntimidationProf ??
+                                          isIntimidation,
+                                      width: smallBoxWidth,
+                                      onChanged: (value) => setState(() {
+                                        isIntimidation = value;
+                                      }),
+                                    ),
+                                    StatblockCheckboxRow(
+                                      label: 'Investigation',
+                                      initalValue:
+                                          c?.skills?.isInvestigationProf ??
+                                          isInvestigation,
+                                      width: smallBoxWidth,
+                                      onChanged: (value) => setState(() {
+                                        isInvestigation = value;
+                                      }),
+                                    ),
+                                    if (isNarrow) ...[
+                                      StatblockCheckboxRow(
+                                        label: 'Medicine',
+                                        initalValue:
+                                            c?.skills?.isMedicineProf ??
+                                            isMedicine,
+                                        width: smallBoxWidth,
+                                        onChanged: (value) => setState(() {
+                                          isMedicine = value;
+                                        }),
+                                      ),
+                                      StatblockCheckboxRow(
+                                        label: 'Nature',
+                                        initalValue:
+                                            c?.skills?.isNatureProf ?? isNature,
+                                        width: smallBoxWidth,
+                                        onChanged: (value) => setState(() {
+                                          isNature = value;
+                                        }),
+                                      ),
+                                      StatblockCheckboxRow(
+                                        label: 'Perception',
+                                        initalValue:
+                                            c?.skills?.isPerceptionProf ??
+                                            isPerception,
+                                        width: smallBoxWidth,
+                                        onChanged: (value) => setState(() {
+                                          isPerception = value;
+                                        }),
+                                      ),
+                                      StatblockCheckboxRow(
+                                        label: 'Performance',
+                                        initalValue:
+                                            c?.skills?.isPerformanceProf ??
+                                            isPerformance,
+                                        width: smallBoxWidth,
+                                        onChanged: (value) => setState(() {
+                                          isPerformance = value;
+                                        }),
+                                      ),
+                                      StatblockCheckboxRow(
+                                        label: 'Persuasion',
+                                        initalValue:
+                                            c?.skills?.isPersuasionProf ??
+                                            isPersuasion,
+                                        width: smallBoxWidth,
+                                        onChanged: (value) => setState(() {
+                                          isPersuasion = value;
+                                        }),
+                                      ),
+                                      StatblockCheckboxRow(
+                                        label: 'Religion',
+                                        initalValue:
+                                            c?.skills?.isReligionProf ??
+                                            isReligion,
+                                        width: smallBoxWidth,
+                                        onChanged: (value) => setState(() {
+                                          isReligion = value;
+                                        }),
+                                      ),
+                                      StatblockCheckboxRow(
+                                        label: 'Sleight of Hand',
+                                        initalValue:
+                                            c?.skills?.isSleightOfHandProf ??
+                                            isSleightHand,
+                                        width: smallBoxWidth,
+                                        onChanged: (value) => setState(() {
+                                          isSleightHand = value;
+                                        }),
+                                      ),
+                                      StatblockCheckboxRow(
+                                        label: 'Stealth',
+                                        initalValue:
+                                            c?.skills?.isStealthProf ??
+                                            isStealth,
+                                        width: smallBoxWidth,
+                                        onChanged: (value) => setState(() {
+                                          isStealth = value;
+                                        }),
+                                      ),
+                                      StatblockCheckboxRow(
+                                        label: 'Survival',
+                                        initalValue:
+                                            c?.skills?.isSurvivalProf ??
+                                            isSurvival,
+                                        width: smallBoxWidth,
+                                        onChanged: (value) => setState(() {
+                                          isSurvival = value;
+                                        }),
+                                      ),
+                                    ],
+                                  ],
                                 ),
-                                child: ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    minimumSize: Size(
-                                      buttonWidth,
-                                      buttonHeight,
+                              ),
+                            ),
+                            if (!isNarrow || remaining >= columnWidth)
+                              StatblockVerticalDivider(
+                                height: checkBoxTableHeight,
+                              ),
+                            // ----- Column 3: skills (second half) -----
+                            if (!isNarrow)
+                              SizedBox(
+                                height: checkBoxTableHeight,
+                                width: columnWidth,
+                                child: FocusTraversalGroup(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
+                                    children: [
+                                      if (!isNarrow)
+                                        StatblockLabelRow(
+                                          dataOne: 'Skill',
+                                          dataTwo: 'Proficient',
+                                          alignment: TextAlign.center,
+                                          width: smallBoxWidth,
+                                        ),
+                                      StatblockCheckboxRow(
+                                        label: 'Medicine',
+                                        initalValue:
+                                            c?.skills?.isMedicineProf ??
+                                            isMedicine,
+                                        width: smallBoxWidth,
+                                        onChanged: (value) => setState(() {
+                                          isMedicine = value;
+                                        }),
+                                      ),
+                                      StatblockCheckboxRow(
+                                        label: 'Nature',
+                                        initalValue:
+                                            c?.skills?.isNatureProf ?? isNature,
+                                        width: smallBoxWidth,
+                                        onChanged: (value) => setState(() {
+                                          isNature = value;
+                                        }),
+                                      ),
+                                      StatblockCheckboxRow(
+                                        label: 'Perception',
+                                        initalValue:
+                                            c?.skills?.isPerceptionProf ??
+                                            isPerception,
+                                        width: smallBoxWidth,
+                                        onChanged: (value) => setState(() {
+                                          isPerception = value;
+                                        }),
+                                      ),
+                                      StatblockCheckboxRow(
+                                        label: 'Performance',
+                                        initalValue:
+                                            c?.skills?.isPerformanceProf ??
+                                            isPerformance,
+                                        width: smallBoxWidth,
+                                        onChanged: (value) => setState(() {
+                                          isPerformance = value;
+                                        }),
+                                      ),
+                                      StatblockCheckboxRow(
+                                        label: 'Persuasion',
+                                        initalValue:
+                                            c?.skills?.isPersuasionProf ??
+                                            isPersuasion,
+                                        width: smallBoxWidth,
+                                        onChanged: (value) => setState(() {
+                                          isPersuasion = value;
+                                        }),
+                                      ),
+                                      StatblockCheckboxRow(
+                                        label: 'Religion',
+                                        initalValue:
+                                            c?.skills?.isReligionProf ??
+                                            isReligion,
+                                        width: smallBoxWidth,
+                                        onChanged: (value) => setState(() {
+                                          isReligion = value;
+                                        }),
+                                      ),
+                                      StatblockCheckboxRow(
+                                        label: 'Sleight of Hand',
+                                        initalValue:
+                                            c?.skills?.isSleightOfHandProf ??
+                                            isSleightHand,
+                                        width: smallBoxWidth,
+                                        onChanged: (value) => setState(() {
+                                          isSleightHand = value;
+                                        }),
+                                      ),
+                                      StatblockCheckboxRow(
+                                        label: 'Stealth',
+                                        initalValue:
+                                            c?.skills?.isStealthProf ??
+                                            isStealth,
+                                        width: smallBoxWidth,
+                                        onChanged: (value) => setState(() {
+                                          isStealth = value;
+                                        }),
+                                      ),
+                                      StatblockCheckboxRow(
+                                        label: 'Survival',
+                                        initalValue:
+                                            c?.skills?.isSurvivalProf ??
+                                            isSurvival,
+                                        width: smallBoxWidth,
+                                        onChanged: (value) => setState(() {
+                                          isSurvival = value;
+                                        }),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            if (!isNarrow)
+                              StatblockVerticalDivider(
+                                height: checkBoxTableHeight,
+                              ),
+                            HorizontalDivider(),
+                            // ----- Block 4: Damage vulnerability / resist / immune / condition immune -----
+                            SizedBox(
+                              height: checkBoxTableHeight,
+                              width: isNarrow ? null : double.infinity,
+                              // width: isNarrow ? null : sensesWidth > remaining ? double.infinity : sensesWidth,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    flex: 4,
+                                    child: StatblockEditSmallText(
+                                      labelText: 'Damage Vulnerabilities',
+                                      startingValue: c?.damageVulnerable,
+                                      onSaved: (value) =>
+                                          _draft.damageVulnerable = value,
+                                      maxLines: isNarrow ? 4 : 6,
                                     ),
                                   ),
-                                  onPressed: () => setState(
-                                    () => _draft.traits!.remove(trait),
+                                  Expanded(
+                                    flex: 4,
+                                    child: StatblockEditSmallText(
+                                      labelText: 'Damage Resistances',
+                                      startingValue: c?.damageResist,
+                                      onSaved: (value) =>
+                                          _draft.damageResist = value,
+                                      maxLines: isNarrow ? 4 : 6,
+                                    ),
                                   ),
-                                  child: Text(
-                                    '-',
-                                    semanticsLabel: 'Remove trait',
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.labelMedium,
+                                  Expanded(
+                                    flex: 2,
+                                    child: StatblockEditSmallText(
+                                      labelText: 'Damage Immunities',
+                                      startingValue: c?.damageImmune,
+                                      onSaved: (value) =>
+                                          _draft.damageImmune = value,
+                                    ),
                                   ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          StatblockEditSmallText(
-                            labelText: 'Description',
-                            startingValue: trait.description,
-                            onSaved: (value) => trait.description = value,
-                            maxLines: 4,
-                          ),
-                          const SizedBox(height: AppSpacing.spacingMedium),
-                        ],
-                      );
-                    }),
-                  ],
-                ),
-              ),
-              StatblockSection(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Padding(
-                          padding: EdgeInsetsGeometry.symmetric(
-                            horizontal: AppSpacing.spacingSmall,
-                            vertical: AppSpacing.spacingSmall,
-                          ),
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              minimumSize: Size(buttonWidth, buttonHeight),
-                            ),
-                            onPressed: _addAction,
-                            child: Text(
-                              '+',
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.labelMedium,
-                            ),
-                          ),
-                        ),
-                        Row(
-                          children: [
-                            SizedBox(
-                              height: 50,
-                              child: Center(
-                                child: Text(
-                                  'Actions',
-                                  style: Theme.of(context).textTheme.titleMedium,
-                                ),
+                                  Expanded(
+                                    flex: 2,
+                                    child: StatblockEditSmallText(
+                                      labelText: 'Condition Immunities',
+                                      startingValue: c?.conditionImmune,
+                                      onSaved: (value) =>
+                                          _draft.conditionImmune = value,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            SizedBox(width: 50,),
+                            // if (remaining >= columnWidth)
+                            //   StatblockVerticalDivider(height: checkBoxTableHeight),
+                            HorizontalDivider(),
+                            // ----- Block 5: senses / languages / CR -----
                             SizedBox(
-                              width: 50,
-                              child: StatblockCheckbox(
-                                key: ValueKey(_multiattackAction != null),
-                                initialValue: _multiattackAction != null,
-                                onChanged: _setMultiattack,
-                              ),
-                            ),
-                            SizedBox(
-                              width: 125,
-                              child: Text(
-                                'Multiattack',
-                                style: Theme.of(context).textTheme.titleMedium,
+                              height: checkBoxTableHeight,
+                              width: isNarrow ? null : double.infinity,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    flex: 4,
+                                    child: StatblockEditSmallText(
+                                      labelText: 'Senses',
+                                      startingValue: c?.senses.toString(),
+                                      onSaved: (value) => _draft.senses = value,
+                                      maxLines: isNarrow ? 4 : 6,
+                                    ),
+                                  ),
+                                  Expanded(
+                                    flex: 4,
+                                    child: StatblockEditSmallText(
+                                      labelText: 'Languages',
+                                      startingValue: c?.languages.toString(),
+                                      onSaved: (value) =>
+                                          _draft.languages = value,
+                                      maxLines: isNarrow ? 4 : 6,
+                                    ),
+                                  ),
+                                  Expanded(
+                                    flex: 2,
+                                    child: StatblockEditSmallText(
+                                      labelText: 'Challenge Rating',
+                                      startingValue: c?.challengeRating.cr
+                                          .toString(),
+                                      keyboardType: TextInputType.text,
+                                      inputFormatters: [
+                                        FilteringTextInputFormatter.allow(
+                                          RegExp(r'[0-9/]'),
+                                        ),
+                                      ],
+                                      onSaved: (value) =>
+                                          _draft.challengeRating.cr = value,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
-                      ],
-                    ),
-                    ..._draft.actions!.map((action) {
-                      return Column(
-                        key: ObjectKey(action),
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      );
+                    },
+                  ),
+                ),
+                // ---------- END RESPONSIVE SECTION ----------
+                StatblockSection(
+                  child: SpellCastingTile(
+                    creatureDraft: _draft,
+                    creature: c,
+                    onSaved: (value) => _draft.spellCasting!.name = value,
+                  ),
+                ),
+                StatblockSection(
+                  child: InnateSpellCastingTile(creatureDraft: _draft),
+                ),
+                StatblockSection(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: StatblockEditSmallText(
-                                  labelText: 'Name',
-                                  startingValue: action.name,
-                                  onSaved: (value) => action.name = value,
-                                ),
+                          Padding(
+                            padding: EdgeInsetsGeometry.symmetric(
+                              horizontal: AppSpacing.spacingSmall,
+                              vertical: AppSpacing.spacingSmall,
+                            ),
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                minimumSize: Size(buttonWidth, buttonHeight),
                               ),
-                              Padding(
-                                padding: EdgeInsetsGeometry.symmetric(
-                                  horizontal: AppSpacing.spacingSmall,
-                                  vertical: AppSpacing.spacingSmall,
+                              onPressed: _addTrait,
+                              child: Text(
+                                '+',
+                                style: Theme.of(context).textTheme.labelMedium,
+                              ),
+                            ),
+                          ),
+                          SizedBox(
+                            height: 50,
+                            child: Center(
+                              child: Text(
+                                'Traits',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      ..._draft.traits!.map((trait) {
+                        return Column(
+                          key: ObjectKey(trait),
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: StatblockEditSmallText(
+                                    labelText: 'Name',
+                                    startingValue: trait.name,
+                                    onSaved: (value) => trait.name = value,
+                                  ),
                                 ),
-                                child: ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    minimumSize: Size(
-                                      buttonWidth,
-                                      buttonHeight,
+                                Padding(
+                                  padding: EdgeInsetsGeometry.symmetric(
+                                    horizontal: AppSpacing.spacingSmall,
+                                    vertical: AppSpacing.spacingSmall,
+                                  ),
+                                  child: ElevatedButton(
+                                    style: ElevatedButton.styleFrom(
+                                      minimumSize: Size(
+                                        buttonWidth,
+                                        buttonHeight,
+                                      ),
+                                    ),
+                                    onPressed: () => setState(
+                                      () => _draft.traits!.remove(trait),
+                                    ),
+                                    child: Text(
+                                      '-',
+                                      semanticsLabel: 'Remove trait',
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.labelMedium,
                                     ),
                                   ),
-                                  onPressed: () => _removeAction(action),
+                                ),
+                              ],
+                            ),
+                            StatblockEditSmallText(
+                              labelText: 'Description',
+                              startingValue: trait.description,
+                              onSaved: (value) => trait.description = value,
+                              maxLines: 4,
+                            ),
+                            const SizedBox(height: AppSpacing.spacingMedium),
+                          ],
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+                StatblockSection(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Padding(
+                            padding: EdgeInsetsGeometry.symmetric(
+                              horizontal: AppSpacing.spacingSmall,
+                              vertical: AppSpacing.spacingSmall,
+                            ),
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                minimumSize: Size(buttonWidth, buttonHeight),
+                              ),
+                              onPressed: _addAction,
+                              child: Text(
+                                '+',
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.labelMedium,
+                              ),
+                            ),
+                          ),
+                          Row(
+                            children: [
+                              SizedBox(
+                                height: 50,
+                                child: Center(
                                   child: Text(
-                                    '-',
-                                    semanticsLabel: 'Remove action',
+                                    'Actions',
                                     style: Theme.of(
                                       context,
-                                    ).textTheme.labelMedium,
+                                    ).textTheme.titleMedium,
                                   ),
+                                ),
+                              ),
+                              SizedBox(width: 50),
+                              SizedBox(
+                                width: 50,
+                                child: StatblockCheckbox(
+                                  key: ValueKey(_multiattackAction != null),
+                                  initialValue: _multiattackAction != null,
+                                  onChanged: _setMultiattack,
+                                ),
+                              ),
+                              SizedBox(
+                                width: 125,
+                                child: Text(
+                                  'Multiattack',
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.titleMedium,
                                 ),
                               ),
                             ],
                           ),
-                          DropdownMenu<ActionType>(
-                            initialSelection: action.type ?? ActionType.action,
-                            onSelected: (ActionType? value) {
-                              if (value == null) return;
-                              setState(() => action.type = value);
-                            },
-                            textStyle: Theme.of(context).textTheme.titleSmall,
-                            dropdownMenuEntries: ActionType.values
-                                .map(
-                                  (choice) => DropdownMenuEntry<ActionType>(
-                                    value: choice,
-                                    label: choice.label,
-                                  ),
-                                )
-                                .toList(),
-                          ),
-                          StatblockEditSmallText(
-                            labelText: 'Description',
-                            startingValue: action.description,
-                            controller:
-                                identical(action, _generatedMultiattackAction)
-                                ? _multiattackDescriptionController
-                                : null,
-                            onSaved: (value) => action.description = value,
-                            maxLines: 4,
-                          ),
-                          const SizedBox(height: AppSpacing.spacingMedium),
-                          HorizontalDivider(),
                         ],
-                      );
-                    }),
-                  ],
+                      ),
+                      ..._draft.actions!.map((action) {
+                        return Column(
+                          key: ObjectKey(action),
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: StatblockEditSmallText(
+                                    labelText: 'Name',
+                                    startingValue: action.name,
+                                    onSaved: (value) => action.name = value,
+                                  ),
+                                ),
+                                Padding(
+                                  padding: EdgeInsetsGeometry.symmetric(
+                                    horizontal: AppSpacing.spacingSmall,
+                                    vertical: AppSpacing.spacingSmall,
+                                  ),
+                                  child: ElevatedButton(
+                                    style: ElevatedButton.styleFrom(
+                                      minimumSize: Size(
+                                        buttonWidth,
+                                        buttonHeight,
+                                      ),
+                                    ),
+                                    onPressed: () => _removeAction(action),
+                                    child: Text(
+                                      '-',
+                                      semanticsLabel: 'Remove action',
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.labelMedium,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            DropdownMenu<ActionType>(
+                              initialSelection:
+                                  action.type ?? ActionType.action,
+                              onSelected: (ActionType? value) {
+                                if (value == null) return;
+                                setState(() => action.type = value);
+                              },
+                              textStyle: Theme.of(context).textTheme.titleSmall,
+                              dropdownMenuEntries: ActionType.values
+                                  .map(
+                                    (choice) => DropdownMenuEntry<ActionType>(
+                                      value: choice,
+                                      label: choice.label,
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                            StatblockEditSmallText(
+                              labelText: 'Description',
+                              startingValue: action.description,
+                              controller:
+                                  identical(action, _generatedMultiattackAction)
+                                  ? _multiattackDescriptionController
+                                  : null,
+                              onSaved: (value) => action.description = value,
+                              maxLines: 4,
+                            ),
+                            const SizedBox(height: AppSpacing.spacingMedium),
+                            HorizontalDivider(),
+                          ],
+                        );
+                      }),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1693,7 +1761,9 @@ class _SpellCastingTileState extends State<SpellCastingTile> {
                               .creatureDraft
                               .spellCasting!
                               .spells![level]!
-                              .spells = _splitSpellNames(value);
+                              .spells = _splitSpellNames(
+                            value,
+                          );
                         },
                         startingValue: widget
                             .creatureDraft

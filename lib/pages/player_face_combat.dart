@@ -49,6 +49,9 @@ class PlayerViewRow {
       if (combatant.isRestrained) 'Restrained',
       if (combatant.isStunned) 'Stunned',
       if (combatant.isUnconscious) 'Unconscious',
+      if (combatant.isDisAdv) 'Disadvantage',
+      if (combatant.isAdv) 'Advantage',
+      if (combatant.isCursed) 'Cursed',
     ];
     return PlayerViewRow(
       name: combatant.isPlayer || combatant.isUnmasked

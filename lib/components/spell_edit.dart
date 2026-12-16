@@ -99,172 +99,175 @@ class _SpellEditState extends State<SpellEdit> {
             borderRadius: BorderRadius.circular(AppSpacing.cornerRadiusMedium),
           ),
           padding: const EdgeInsets.all(AppSpacing.spacingSmall),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: ElevatedButton(
-                      onPressed: _submit,
-                      child: Text(
-                        widget.isEditing ? 'Save' : 'Create',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      SizedBox(width: 50,),
-                      SizedBox(
-                        width: 50,
-                        child: RitualCheckbox(
-                          initialValue: _isRitual,
-                          onChanged: (value) => _isRitual = value,
-                        ),
-                      ),
-                      SizedBox(
-                        width: 100,
+          child: FocusTraversalGroup(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: ElevatedButton(
+                        onPressed: _submit,
                         child: Text(
-                          'Ritual',
-                          style: Theme.of(context).textTheme.titleMedium,
+                          widget.isEditing ? 'Save' : 'Create',
+                          style: Theme.of(context).textTheme.bodyMedium,
                         ),
                       ),
-                    ],
+                    ),
+                    Row(
+                      children: [
+                        SizedBox(width: 50),
+                        SizedBox(
+                          width: 50,
+                          child: RitualCheckbox(
+                            initialValue: _isRitual,
+                            onChanged: (value) => _isRitual = value,
+                          ),
+                        ),
+                        SizedBox(
+                          width: 100,
+                          child: Text(
+                            'Ritual',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.spacingMedium),
+                TextFormField(
+                  initialValue: initialName,
+                  style: Theme.of(context).textTheme.titleLarge,
+                  decoration: InputDecoration(
+                    border: const OutlineInputBorder(),
+                    labelText: 'Name',
+                    labelStyle: Theme.of(context).textTheme.titleMedium,
                   ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.spacingMedium),
-              TextFormField(
-                initialValue: initialName,
-                style: Theme.of(context).textTheme.titleLarge,
-                decoration: InputDecoration(
-                  border: const OutlineInputBorder(),
-                  labelText: 'Name',
-                  labelStyle: Theme.of(context).textTheme.titleMedium,
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? 'Name is required'
+                      : null,
+                  onSaved: (value) => _name = value ?? '',
                 ),
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? 'Name is required'
-                    : null,
-                onSaved: (value) => _name = value ?? '',
-              ),
-              const SizedBox(height: AppSpacing.spacingSmall),
-              DropdownButtonFormField<int>(
-                // initialValue: _level,
-                hint: Text(
-                  'Spell Level',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                decoration: InputDecoration(
-                  border: OutlineInputBorder(),
-                  labelText: 'Level',
-                  labelStyle: Theme.of(context).textTheme.bodySmall,
-                ),
-                items: [
-                  for (var level = 0; level <= 9; level++)
-                    DropdownMenuItem(
-                      value: level,
-                      child: Text(
+                const SizedBox(height: AppSpacing.spacingLarge),
+                DropdownButtonFormField<int>(
+                  // initialValue: _level,
+                  hint: Text(
+                    'Spell Level',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  decoration: InputDecoration(
+                    border: OutlineInputBorder(),
+                    labelText: 'Level',
+                    labelStyle: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  items: [
+                    for (var level = 0; level <= 9; level++)
+                      DropdownMenuItem(
+                        value: level,
+                        child: Text(
+                          level == 0 ? 'Cantrip' : 'Level $level',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ),
+                  ],
+                  selectedItemBuilder: (context) => [
+                    for (var level = 0; level <= 9; level++)
+                      Text(
                         level == 0 ? 'Cantrip' : 'Level $level',
-                        style: Theme.of(context).textTheme.bodyMedium,
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
-                    ),
-                ],
-                selectedItemBuilder: (context) => [
-                  for (var level = 0; level <= 9; level++)
-                    Text(
-                      level == 0 ? 'Cantrip' : 'Level $level',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                ],
-                onChanged: (value) {
-                  if (value != null) setState(() => _level = value);
-                },
-                validator: (v) => v == null ? 'Level is required' : null,
-              ),
-              const SizedBox(height: AppSpacing.spacingSmall),
-              DropdownButtonFormField<String>(
-                // initialValue: _school,
-                hint: Text(
-                  'Spell School',
-                  style: Theme.of(context).textTheme.bodySmall,
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setState(() => _level = value);
+                  },
+                  validator: (v) => v == null ? 'Level is required' : null,
                 ),
-                decoration: InputDecoration(
-                  border: const OutlineInputBorder(),
-                  labelText: 'School',
-                  labelStyle: Theme.of(context).textTheme.bodySmall,
-                ),
-                validator: (value) =>
-                    value == null ? 'School is required' : null,
-                items: [
-                  if (!_schools.containsKey(_school))
-                    DropdownMenuItem(
-                      value: _school,
-                      child: Text(
+                const SizedBox(height: AppSpacing.spacingLarge),
+                DropdownButtonFormField<String>(
+                  // initialValue: _school,
+                  hint: Text(
+                    'Spell School',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  decoration: InputDecoration(
+                    border: const OutlineInputBorder(),
+                    labelText: 'School',
+                    labelStyle: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  validator: (value) =>
+                      value == null ? 'School is required' : null,
+                  items: [
+                    if (!_schools.containsKey(_school))
+                      DropdownMenuItem(
+                        value: _school,
+                        child: Text(
+                          spellSchoolName(_school),
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ),
+                    for (final entry in _schools.entries)
+                      DropdownMenuItem(
+                        value: entry.key,
+                        child: Text(
+                          entry.value,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ),
+                  ],
+                  selectedItemBuilder: (context) => [
+                    if (!_schools.containsKey(_school))
+                      Text(
                         spellSchoolName(_school),
-                        style: Theme.of(context).textTheme.bodyMedium,
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
-                    ),
-                  for (final entry in _schools.entries)
-                    DropdownMenuItem(
-                      value: entry.key,
-                      child: Text(
+                    for (final entry in _schools.entries)
+                      Text(
                         entry.value,
-                        style: Theme.of(context).textTheme.bodyMedium,
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
-                    ),
-                ],
-                selectedItemBuilder: (context) => [
-                  if (!_schools.containsKey(_school))
-                    Text(
-                      spellSchoolName(_school),
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  for (final entry in _schools.entries)
-                    Text(
-                      entry.value,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                ],
-                onChanged: (value) {
-                  if (value != null) setState(() => _school = value);
-                },
-              ),
-              _textField(
-                label: 'Casting Time',
-                initialValue: _castingTime,
-                onSaved: (value) => _castingTime = value ?? '',
-              ),
-              _textField(
-                label: 'Range',
-                initialValue: _range,
-                onSaved: (value) => _range = value ?? '',
-              ),
-              _textField(
-                label: 'Components',
-                initialValue: _components,
-                onSaved: (value) => _components = value ?? '',
-              ),
-              _textField(
-                label: 'Duration',
-                initialValue: _duration,
-                onSaved: (value) => _duration = value ?? '',
-              ),
-              _textField(
-                label: 'Description',
-                initialValue: _description,
-                maxLines: 6,
-                onSaved: (value) => _description = value ?? '',
-              ),
-              _textField(
-                label: 'At Higher Levels',
-                initialValue: _higherLevel,
-                maxLines: 4,
-                onSaved: (value) => _higherLevel = value ?? '',
-              ),
-              const SizedBox(height: AppSpacing.spacingMedium),
-            ],
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setState(() => _school = value);
+                  },
+                ),
+                const SizedBox(height: AppSpacing.spacingSmall,),
+                _textField(
+                  label: 'Casting Time',
+                  initialValue: _castingTime,
+                  onSaved: (value) => _castingTime = value ?? '',
+                ),
+                _textField(
+                  label: 'Range',
+                  initialValue: _range,
+                  onSaved: (value) => _range = value ?? '',
+                ),
+                _textField(
+                  label: 'Components',
+                  initialValue: _components,
+                  onSaved: (value) => _components = value ?? '',
+                ),
+                _textField(
+                  label: 'Duration',
+                  initialValue: _duration,
+                  onSaved: (value) => _duration = value ?? '',
+                ),
+                _textField(
+                  label: 'Description',
+                  initialValue: _description,
+                  maxLines: 6,
+                  onSaved: (value) => _description = value ?? '',
+                ),
+                _textField(
+                  label: 'At Higher Levels',
+                  initialValue: _higherLevel,
+                  maxLines: 4,
+                  onSaved: (value) => _higherLevel = value ?? '',
+                ),
+                const SizedBox(height: AppSpacing.spacingMedium),
+              ],
+            ),
           ),
         ),
       ),

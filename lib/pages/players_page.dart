@@ -17,6 +17,7 @@ import 'package:gmdex/database/player_writer.dart';
 import 'package:gmdex/models/player_draft.dart';
 import 'package:gmdex/theme/apptheme.dart';
 import 'package:gmdex/database/database_initialize.dart';
+import 'package:gmdex/session_state.dart';
 
 /// Player browsing, editing, copying, creation, and notes workflows.
 class PlayersPage extends StatefulWidget {
@@ -47,12 +48,14 @@ class _PlayersPageState extends State<PlayersPage> {
             }
           : null,
       items: [
-        NavigationSidebarItem(
-          title: 'Home',
-          onTap: () => Navigator.of(
-            context,
-          ).pushNamedAndRemoveUntil('/home', (route) => false),
-        ),
+        if (!isSession)
+          NavigationSidebarItem(
+            title: 'Home',
+            onTap: () => Navigator.of(context).pushNamedAndRemoveUntil(
+              isSession ? '/session' : '/home',
+              (route) => false,
+            ),
+          ),
         for (var index = 0; index < _titles.length; index++)
           NavigationSidebarItem(
             title: _titles[index],
@@ -68,22 +71,25 @@ class _PlayersPageState extends State<PlayersPage> {
               });
             },
           ),
-        NavigationSidebarItem(
-          title: 'Encounters',
-          onTap: () {
-            Navigator.pushNamed(context, '/encounters');
-          },
-        ),
-        NavigationSidebarItem(
-          title: 'Bestiary',
-          onTap: () {
-            Navigator.pushNamed(context, '/creatures');
-          },
-        ),
-        NavigationSidebarItem(
-          title: 'Spells',
-          onTap: () => Navigator.pushNamed(context, '/spells'),
-        ),
+        if (!isSession)
+          NavigationSidebarItem(
+            title: 'Encounters',
+            onTap: () {
+              Navigator.pushNamed(context, '/encounters');
+            },
+          ),
+        if (!isSession)
+          NavigationSidebarItem(
+            title: 'Bestiary',
+            onTap: () {
+              Navigator.pushNamed(context, '/creatures');
+            },
+          ),
+        if (!isSession)
+          NavigationSidebarItem(
+            title: 'Spells',
+            onTap: () => Navigator.pushNamed(context, '/spells'),
+          ),
       ],
       body: _buildContent(),
     );
@@ -242,13 +248,7 @@ class _BrowsePlayerWidgetState extends State<BrowsePlayerWidget> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(
-          'Delete player?',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            color: Colors.white,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        title: const Text('Delete player?'),
         content: Text(
           'Are you sure you want to delete "${player.pName}"? This cannot be undone.',
           style: Theme.of(context).textTheme.bodyLarge,
@@ -256,11 +256,17 @@ class _BrowsePlayerWidgetState extends State<BrowsePlayerWidget> {
         actions: [
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(
+              'Cancel',
+              style: Theme.of(dialogContext).textTheme.bodyLarge,
+            ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
+            child: Text(
+              'Delete',
+              style: Theme.of(dialogContext).textTheme.bodyLarge,
+            ),
           ),
         ],
       ),
@@ -315,7 +321,7 @@ class _BrowsePlayerWidgetState extends State<BrowsePlayerWidget> {
                 padding: const EdgeInsets.only(right: AppSpacing.spacingMedium),
                 itemCount: visiblePlayers.length,
                 separatorBuilder: ((context, index) =>
-                    const SizedBox(height: AppSpacing.spacingMedium)),
+                    const SizedBox(height: AppSpacing.spacingMin)),
                 itemBuilder: (context, index) {
                   final player = visiblePlayers[index];
                   return PlayerCard(
@@ -400,7 +406,10 @@ class _BrowsePlayerWidgetState extends State<BrowsePlayerWidget> {
                     '${selectedPlayer.pId}:${selectedPlayer.pNotes}',
                   ),
                   initialValue: selectedPlayer.pNotes ?? '',
-                  maxWidth: min(constraints.maxWidth - 50, 500),
+                  maxWidth: ResponsiveLayout.drawerWidth(
+                    constraints.maxWidth,
+                    desktopWidth: min(constraints.maxWidth - 50, 500),
+                  ),
                   onSaved: (value) => _saveNotes(selectedPlayer, value),
                 )
               : PlayerNestedDrawer(
@@ -408,7 +417,10 @@ class _BrowsePlayerWidgetState extends State<BrowsePlayerWidget> {
                     '${selectedPlayer.pId}:${selectedPlayer.pNotes}',
                   ),
                   player: selectedPlayer,
-                  maxWidth: min(constraints.maxWidth - 50, 500),
+                  maxWidth: ResponsiveLayout.drawerWidth(
+                    constraints.maxWidth,
+                    desktopWidth: min(constraints.maxWidth - 50, 500),
+                  ),
                   onEditPressed: widget.onEdit == null
                       ? null
                       : () => widget.onEdit!(selectedPlayer),

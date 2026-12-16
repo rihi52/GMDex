@@ -33,7 +33,7 @@ void main() {
       );
 
       expect(await db.select(db.spells).get(), isEmpty);
-      expect(db.schemaVersion, 20);
+      expect(db.schemaVersion, 21);
     },
   );
 
@@ -120,7 +120,7 @@ void main() {
     );
 
     expect(await db.select(db.spells).get(), isEmpty);
-    expect(db.schemaVersion, 20);
+    expect(db.schemaVersion, 21);
   });
 
   test(

@@ -12,6 +12,7 @@ class ResponsiveBreakpoints {
   static const double encounterBuilder = 1050;
   static const double compactContent = 500;
   static const double encounterRun = 1081;
+  static const double wideMonitor = 1200;
 }
 
 class ResponsiveLayout {
@@ -31,5 +32,9 @@ class ResponsiveLayout {
   /// Returns the inverse of [isWide] for compact-layout decisions.
   static bool isNarrow(double availableWidth, {required double breakpoint}) {
     return !isWide(availableWidth, breakpoint: breakpoint);
+  }
+
+  static double? drawerWidth(double availableWidth, {double? desktopWidth}) {
+    return isMobilePlatform ? availableWidth * 0.8 : desktopWidth;
   }
 }

@@ -53,6 +53,7 @@ class EncounterDetails extends StatelessWidget {
     this.onCopyPressed,
     this.onDeletePressed,
     this.onNotesPressed,
+    this.onCompletePressed,
   });
 
   final SavedEncounter encounter;
@@ -61,6 +62,7 @@ class EncounterDetails extends StatelessWidget {
   final VoidCallback? onCopyPressed;
   final VoidCallback? onDeletePressed;
   final VoidCallback? onNotesPressed;
+  final VoidCallback? onCompletePressed;
 
   @override
   Widget build(BuildContext context) {
@@ -83,7 +85,7 @@ class EncounterDetails extends StatelessWidget {
                 SizedBox(
                   width: topButtonWidth,
                   child: ElevatedButton(
-                    onPressed: onStartPressed,
+                    onPressed: encounter.isComplete ? null : onStartPressed,
                     child: Text(
                       'Start',
                       style: Theme.of(context).textTheme.bodyLarge,
@@ -95,7 +97,7 @@ class EncounterDetails extends StatelessWidget {
                   child: ElevatedButton(
                     onPressed: onEditPressed,
                     child: Text(
-                      'Edit',
+                      encounter.isComplete ? 'View' : 'Edit',
                       style: Theme.of(context).textTheme.bodyLarge,
                     ),
                   ),
@@ -136,6 +138,7 @@ class EncounterDetails extends StatelessWidget {
                   ),
               ],
             ),
+            const SizedBox(height: AppSpacing.spacingMedium),
             Text(encounter.name, style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: AppSpacing.spacingMedium),
             Text(
@@ -143,9 +146,48 @@ class EncounterDetails extends StatelessWidget {
               style: Theme.of(context).textTheme.bodySmall,
             ),
             Text(
+              encounter.playerList.isEmpty
+                  ? 'No players'
+                  : encounter.playerList,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: encounter.playerList.isEmpty ? null : AppColors.primary),
+            ),
+            const SizedBox(height: AppSpacing.spacingMedium),
+            Text(
               'Creatures: ${encounter.creatureCount}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
+            if (encounter.creatureSummaries.isEmpty)
+              Text(
+                encounter.creatureList.isEmpty
+                    ? 'No creatures'
+                    : encounter.creatureList,
+                style: Theme.of(context).textTheme.bodySmall,
+              )
+            else
+              Text.rich(
+                TextSpan(
+                  children: [
+                    for (
+                      var index = 0;
+                      index < encounter.creatureSummaries.length;
+                      index++
+                    ) ...[
+                      if (index > 0) const TextSpan(text: ', '),
+                      TextSpan(
+                        text:
+                            '${encounter.creatureSummaries[index].name} '
+                            '(${encounter.creatureSummaries[index].count})',
+                        style: encounter.creatureSummaries[index].isAlly
+                            ? const TextStyle(color: AppColors.primary)
+                            : null,
+                      ),
+                    ],
+                  ],
+                ),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             if (encounter.notes.trim().isNotEmpty) ...[
               const SizedBox(height: AppSpacing.spacingMedium),
               NotesLabel(
@@ -157,6 +199,20 @@ class EncounterDetails extends StatelessWidget {
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
+            const SizedBox(height: AppSpacing.spacingLarge),
+            Align(
+              alignment: Alignment.centerRight,
+              child: SizedBox(
+                width: 130,
+                child: ElevatedButton(
+                  onPressed: onCompletePressed,
+                  child: Text(
+                    encounter.isComplete ? 'Activate' : 'Complete',
+                    style: Theme.of(context).textTheme.bodyLarge,
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ),

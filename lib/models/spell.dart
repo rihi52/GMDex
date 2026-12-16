@@ -192,15 +192,15 @@ String _formatDuration(Object? raw) {
       .join(' or ');
 }
 
-final _spellTagMetadata = RegExp(r'\{@(\w+) ([^|{}]+)\|[^{}]*\}');
-
-String _parseSpellText(String value) {
-  final text = value.replaceAllMapped(
-    _spellTagMetadata,
-    (match) => '{@${match[1]} ${match[2]}}',
-  );
-  return parseEntries([text]).trim();
-}
+// final _spellTagMetadata = RegExp(r'\{@(\w+) ([^|{}]+)\|[^{}]*\}');
+String _parseSpellText(String value) => parseEntries([value]).trim();
+// String _parseSpellText(String value) {
+//   final text = value.replaceAllMapped(
+//     /*_spellTagMetadata,
+//     (match) => '{@${match[1]} ${match[2]}}',*/
+//   );
+//   return parseEntries([text]).trim();
+// }
 
 String _flattenEntries(Object? raw) {
   final parts = <String>[];

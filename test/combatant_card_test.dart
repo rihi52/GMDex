@@ -9,6 +9,94 @@ import 'package:gmdex/pages/player_face_combat.dart';
 import 'package:gmdex/theme/apptheme.dart';
 
 void main() {
+  testWidgets(
+    'selection preserves combatant colors in combat',
+    (tester) async {
+      for (final mode in ['combat', 'editable']) {
+        for (final type in ['player', 'creature', 'ally']) {
+          final isCreature = type != 'player';
+          final combatant = Combatant(
+            name: 'Participant',
+            isPlayer: !isCreature,
+            isAlly: type == 'ally',
+            maxHitPoints: 10,
+            initiative: 10,
+            quantity: 1,
+          );
+          var selected = false;
+          await tester.pumpWidget(
+            MaterialApp(
+              key: UniqueKey(),
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: StatefulBuilder(
+                    builder: (context, setState) {
+                      void select() => setState(() => selected = !selected);
+                      return mode == 'combat'
+                          ? RunCombatantCard(
+                              isCreature: isCreature,
+                              combatant: combatant,
+                              selected: selected,
+                              onTap: select,
+                              onDelete: () {},
+                              onInitiativeChanged: (_) {},
+                            )
+                          : BuildCombatantCard(
+                              isCreature: isCreature,
+                              combatant: combatant,
+                              selected: selected,
+                              onTap: select,
+                              onDelete: () {},
+                            );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          Color? backgroundColor() {
+            final ink = tester.widget<Ink>(
+              find
+                  .descendant(
+                    of: find.byType(ListTile).first,
+                    matching: find.byType(Ink),
+                  )
+                  .first,
+            );
+            return (ink.decoration as ShapeDecoration).color;
+          }
+
+          final normalColor = switch (type) {
+            'player' => AppColors.playerCard,
+            'ally' => AppColors.cardAllyFill,
+            _ => AppColors.creatureCard,
+          };
+          expect(backgroundColor(), normalColor);
+          await tester.tapAt(
+            tester.getTopLeft(find.byType(ListTile).first) +
+                const Offset(5, 15),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            tester.widget<ListTile>(find.byType(ListTile).first).selected,
+            isTrue,
+          );
+          expect(
+            backgroundColor(),
+            mode == 'editable' && type != 'ally'
+                ? AppColors.cardSelected
+                : normalColor,
+          );
+        }
+      }
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.windows,
+      TargetPlatform.android,
+    }),
+  );
+
   testWidgets('status button width follows its label', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -202,7 +290,8 @@ void main() {
                 (widget.decoration as BoxDecoration).border != null,
           ),
         );
-        return (tester.widget<Container>(tile.first).decoration! as BoxDecoration)
+        return (tester.widget<Container>(tile.first).decoration!
+                as BoxDecoration)
             .color;
       }
 
@@ -501,8 +590,14 @@ void main() {
           ),
         ),
       );
-      expect(find.byKey(const ValueKey('combatant-masked-checkbox')), findsNothing);
-      expect(find.byKey(const ValueKey('combatant-ally-checkbox')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('combatant-masked-checkbox')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('combatant-ally-checkbox')),
+        findsOneWidget,
+      );
 
       await tester.pumpWidget(
         MaterialApp(
@@ -516,8 +611,14 @@ void main() {
           ),
         ),
       );
-      expect(find.byKey(const ValueKey('combatant-masked-checkbox')), findsNothing);
-      expect(find.byKey(const ValueKey('combatant-ally-checkbox')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('combatant-masked-checkbox')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('combatant-ally-checkbox')),
+        findsOneWidget,
+      );
     },
     variant: TargetPlatformVariant.mobile(),
   );
@@ -570,6 +671,7 @@ void main() {
         );
 
         final ally = find.byKey(const ValueKey('combatant-ally-checkbox'));
+        expect(find.text('Ally (Not in Calculator)'), findsOneWidget);
         ListTile tile() => tester.widget<ListTile>(find.byType(ListTile).first);
         expect(combatant.isAlly, isFalse);
         expect(tile().tileColor, AppColors.creatureCard);

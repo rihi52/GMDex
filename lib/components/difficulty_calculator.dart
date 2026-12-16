@@ -1,8 +1,61 @@
 import 'package:flutter/material.dart';
+import 'package:gmdex/components/creature_calculations.dart'
+    show tryParseFraction;
 import 'package:gmdex/components/responsive_layout.dart';
+import 'package:gmdex/database/database.dart';
+import 'package:gmdex/models/combat.dart';
 import 'package:gmdex/models/creature.dart' show crToXp;
 import 'package:gmdex/models/difficulty_calculator_ruleset.dart';
 import 'package:gmdex/theme/apptheme.dart';
+
+class EncounterDifficultyCalculator extends StatelessWidget {
+  const EncounterDifficultyCalculator({
+    super.key,
+    required this.combatants,
+    required this.players,
+    required this.creatures,
+  });
+
+  final List<Combatant> combatants;
+  final List<PlayerRow> players;
+  final List<CreatureRow> creatures;
+
+  @override
+  Widget build(BuildContext context) {
+    final playersById = {for (final player in players) player.pId: player};
+    final creaturesById = {
+      for (final creature in creatures) creature.id: creature,
+    };
+    final partyLevels = [
+      for (final combatant in combatants)
+        if (combatant.isPlayer) playersById[combatant.playerId]?.pLevel ?? 1,
+    ];
+    final monsters = [
+      for (final combatant in combatants)
+        if (!combatant.isPlayer && !combatant.isAlly)
+          for (var i = 0; i < combatant.quantity; i++)
+            creaturesById[combatant.creatureId],
+    ];
+    return ValueListenableBuilder<DifficultyCalculatorRuleset>(
+      valueListenable: selectedDifficultyCalculator,
+      builder: (context, ruleset, _) => DifficultyCalculator(
+        partyLevels: partyLevels,
+        monsterXp: [
+          for (final monster in monsters)
+            xpForChallengeRating(
+              monster?.challengeRating,
+              xpOverride: monster?.xpOverride,
+            ),
+        ],
+        monsterCr: [
+          for (final monster in monsters)
+            tryParseFraction(monster?.challengeRating ?? ''),
+        ],
+        ruleset: ruleset,
+      ),
+    );
+  }
+}
 
 class DifficultyCalculator extends StatelessWidget {
   /// One entry per player character (their level, 1-20).
@@ -42,17 +95,17 @@ class DifficultyCalculator extends StatelessWidget {
           Expanded(
             flex: 5,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.start,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  _StatRow('Level:', _label(difficulty)),
-                  _StatRow('Total XP:', '${xp.totalXp}'),
-                  _StatRow('Adj XP:', '${xp.adjustedXp}'),
-                ],
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    _StatRow('Level:', _label(difficulty)),
+                    _StatRow('Total XP:', '${xp.totalXp}'),
+                    _StatRow('Adj XP:', '${xp.adjustedXp}'),
+                  ],
+                ),
               ),
-            ),
           ),
           const VerticalDivider(
             color: AppColors.primary,
@@ -118,7 +171,12 @@ class DifficultyCalculator extends StatelessWidget {
                   _StatRow('Easy:', _formatCr(encounter.budgets.easy)),
                   _StatRow('Regular:', _formatCr(encounter.budgets.standard)),
                   _StatRow('Hard:', _formatCr(encounter.budgets.hard)),
-                  _StatRow( ResponsiveLayout.isMobilePlatform ? 'Single Cap:' : 'One Creature Cap:', '${encounter.budgets.crCap}'),
+                  _StatRow(
+                    ResponsiveLayout.isMobilePlatform
+                        ? 'Single Cap:'
+                        : 'One Creature Cap:',
+                    '${encounter.budgets.crCap}',
+                  ),
                 ],
               ),
             ),

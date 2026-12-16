@@ -1,4 +1,7 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gmdex/components/combatant_card.dart';
@@ -9,6 +12,133 @@ import 'package:gmdex/theme/apptheme.dart';
 import 'package:gmdex/models/turn_highlight_preference.dart';
 
 void main() {
+  Future<void> openExitTestEncounter(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        routes: {'/home': (_) => const Scaffold(body: Text('Home'))},
+        home: RunCombatPage(
+          encounter: Encounter(
+            name: 'Test',
+            currentTurnIndex: 0,
+            combatants: [
+              Combatant(
+                name: 'Goblin',
+                isPlayer: false,
+                currentHitPoints: 10,
+                maxHitPoints: 10,
+                initiative: 10,
+                quantity: 1,
+                creatureId: 1,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  testWidgets('unchanged encounter exits without confirmation', (tester) async {
+    await openExitTestEncounter(tester);
+    await tester.tap(find.text('Exit'));
+    await tester.pumpAndSettle();
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  testWidgets('exit confirmation can be cancelled or accepted', (tester) async {
+    await openExitTestEncounter(tester);
+    await tester.enterText(find.byType(TextField).last, 'A note');
+    await tester.tap(find.text('Exit'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Changes to this encounter will be lost.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RunCombatPage), findsOneWidget);
+    expect(find.text('A note'), findsOneWidget);
+
+    await tester.tap(find.text('Exit'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Exit without saving'));
+    await tester.pumpAndSettle();
+    expect(find.text('Home'), findsOneWidget);
+  });
+
+  testWidgets('reverting encounter changes exits without confirmation', (
+    tester,
+  ) async {
+    await openExitTestEncounter(tester);
+    await tester.enterText(find.byType(TextField).last, 'A note');
+    await tester.enterText(find.byType(TextField).last, '');
+    await tester.tap(find.text('Exit'));
+    await tester.pumpAndSettle();
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  for (final change in [
+    'turn',
+    'initiative',
+    'hit points',
+    'name',
+    'mask',
+    'ally',
+    'condition',
+  ]) {
+    testWidgets(
+      '$change changes require exit confirmation',
+      (tester) async {
+        await openExitTestEncounter(tester);
+        final card = find.byType(RunCombatantCard);
+        switch (change) {
+          case 'turn':
+            await tester.tap(find.text('Next'));
+          case 'initiative':
+            await tester.enterText(
+              find
+                  .descendant(of: card, matching: find.byType(TextFormField))
+                  .first,
+              '12',
+            );
+          case 'hit points':
+            await tester.enterText(
+              find
+                  .descendant(of: card, matching: find.byType(TextFormField))
+                  .last,
+              '5',
+            );
+          case 'name':
+            await tester.enterText(
+              find.byKey(const ValueKey('combatant-name-field')),
+              'Captain',
+            );
+          case 'mask':
+            await tester.tap(find.byType(Checkbox).first);
+          case 'ally':
+            await tester.tap(
+              find.byKey(const ValueKey('combatant-ally-checkbox')),
+            );
+          case 'condition':
+            await tester.tap(find.text('Conditions'));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('Blinded'));
+        }
+        await tester.pump();
+        await tester.tap(find.text('Exit'));
+        await tester.pumpAndSettle();
+        expect(find.text('Exit without saving?'), findsOneWidget);
+      },
+      variant: TargetPlatformVariant.desktop(),
+    );
+  }
+
   testWidgets(
     'safe area only applies to the narrow combat layout',
     (tester) async {
@@ -26,6 +156,81 @@ void main() {
       tester.view.physicalSize = const Size(1100, 900);
       await tester.pumpWidget(const MaterialApp(home: RunCombatPage()));
       expect(tester.widget<SafeArea>(combatSafeArea).bottom, isFalse);
+    },
+    variant: TargetPlatformVariant.desktop(),
+  );
+
+  testWidgets(
+    'scrolling combatant backgrounds does not bleed into the notes section',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 801);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final boundaryKey = GlobalKey();
+
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: boundaryKey,
+          child: MaterialApp(
+            theme: ThemeData.dark().copyWith(
+              scaffoldBackgroundColor: AppColors.background,
+            ),
+            home: RunCombatPage(
+              encounter: Encounter(
+                name: 'Test',
+                currentTurnIndex: 0,
+                combatants: [
+                  for (var index = 0; index < 8; index++)
+                    Combatant(
+                      name: 'Creature $index',
+                      isPlayer: false,
+                      maxHitPoints: 10,
+                      initiative: 20 - index,
+                      quantity: 1,
+                      creatureId: index + 1,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      final viewport = find.byType(SingleChildScrollView).first;
+      final scrollable = tester.widget<SingleChildScrollView>(viewport);
+      final notes = find.widgetWithText(TextField, 'Encounter Notes');
+
+      for (final height in [801.0, 802.0, 803.0, 804.0, 805.0]) {
+        tester.view.physicalSize = Size(800, height);
+        await tester.pump();
+        for (final offset in [0.0, 37.0, 113.0]) {
+          scrollable.controller!.jumpTo(offset);
+          await tester.pump();
+          final boundary =
+              boundaryKey.currentContext!.findRenderObject()!
+                  as RenderRepaintBoundary;
+          final bytes = (await tester.runAsync(() async {
+            final image = await boundary.toImage();
+            try {
+              return await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+            } finally {
+              image.dispose();
+            }
+          }))!;
+          final top = tester.getBottomLeft(viewport).dy.ceil();
+          final bottom = tester.getTopLeft(notes).dy.floor();
+          for (var y = top; y < bottom; y++) {
+            final edge = (y * 800 + 4) * 4;
+            final center = (y * 800 + 400) * 4;
+            expect(
+              bytes.getUint32(center),
+              bytes.getUint32(edge),
+              reason:
+                  'Unexpected card color at y=$y, height=$height, offset=$offset',
+            );
+          }
+        }
+      }
     },
     variant: TargetPlatformVariant.desktop(),
   );

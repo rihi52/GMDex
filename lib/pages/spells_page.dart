@@ -16,6 +16,7 @@ import 'package:gmdex/database/spell_writer.dart';
 import 'package:gmdex/models/spell.dart' show spellIsRitual, spellSchoolName;
 import 'package:gmdex/models/spell_draft.dart';
 import 'package:gmdex/theme/apptheme.dart';
+import 'package:gmdex/session_state.dart';
 
 class SpellsPage extends StatefulWidget {
   const SpellsPage({super.key});
@@ -42,18 +43,20 @@ class _SpellsPageState extends State<SpellsPage> {
             })
           : null,
       items: [
-        NavigationSidebarItem(
-          title: 'Home',
-          onTap: () {
-            setState(() {
-              _spellToCopy = null;
-              _isEditing = false;
-            });
-            Navigator.of(
-              context,
-            ).pushNamedAndRemoveUntil('/home', (route) => false);
-          },
-        ),
+        if (!isSession)
+          NavigationSidebarItem(
+            title: 'Home',
+            onTap: () {
+              setState(() {
+                _spellToCopy = null;
+                _isEditing = false;
+              });
+              Navigator.of(context).pushNamedAndRemoveUntil(
+                isSession ? '/session' : '/home',
+                (route) => false,
+              );
+            },
+          ),
         NavigationSidebarItem(
           title: 'Browse',
           selected: _selectedIndex == 0,
@@ -69,18 +72,21 @@ class _SpellsPageState extends State<SpellsPage> {
           onTap: () => setState(() => _selectedIndex = 1),
           showDividerAfter: true,
         ),
-        NavigationSidebarItem(
-          title: 'Players',
-          onTap: () => Navigator.pushNamed(context, '/players'),
-        ),
-        NavigationSidebarItem(
-          title: 'Bestiary',
-          onTap: () => Navigator.pushNamed(context, '/creatures'),
-        ),
-        NavigationSidebarItem(
-          title: 'Encounters',
-          onTap: () => Navigator.pushNamed(context, '/encounters'),
-        ),
+        if (!isSession)
+          NavigationSidebarItem(
+            title: 'Players',
+            onTap: () => Navigator.pushNamed(context, '/players'),
+          ),
+        if (!isSession)
+          NavigationSidebarItem(
+            title: 'Bestiary',
+            onTap: () => Navigator.pushNamed(context, '/creatures'),
+          ),
+        if (!isSession)
+          NavigationSidebarItem(
+            title: 'Encounters',
+            onTap: () => Navigator.pushNamed(context, '/encounters'),
+          ),
       ],
       body: _selectedIndex == 0
           ? BrowseSpellsWidget(
@@ -257,13 +263,7 @@ class _BrowseSpellsWidgetState extends State<BrowseSpellsWidget> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(
-          'Delete spell?',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            color: Colors.white,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        title: const Text('Delete spell?'),
         content: Text(
           'Are you sure you want to delete "${spell.name}"? '
           'This cannot be undone.',
@@ -272,11 +272,17 @@ class _BrowseSpellsWidgetState extends State<BrowseSpellsWidget> {
         actions: [
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(
+              'Cancel',
+              style: Theme.of(dialogContext).textTheme.bodyLarge,
+            ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
+            child: Text(
+              'Delete',
+              style: Theme.of(dialogContext).textTheme.bodyLarge,
+            ),
           ),
         ],
       ),
@@ -341,7 +347,6 @@ class _BrowseSpellsWidgetState extends State<BrowseSpellsWidget> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          titleTextStyle: Theme.of(context).textTheme.labelMedium,
           title: const Text('Filters'),
           content: SizedBox(
             width: 320,
@@ -374,7 +379,10 @@ class _BrowseSpellsWidgetState extends State<BrowseSpellsWidget> {
                   ),
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text('Ritual only', style: Theme.of(context).textTheme.bodyMedium),
+                    title: Text(
+                      'Ritual only',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
                     value: ritual,
                     onChanged: (value) =>
                         setLocal(() => ritual = value ?? false),
@@ -384,31 +392,31 @@ class _BrowseSpellsWidgetState extends State<BrowseSpellsWidget> {
             ),
           ),
           actions: [
-            TextButton(
-              style: TextButton.styleFrom(
-                textStyle: Theme.of(context).textTheme.labelMedium,
-              ),
+            ElevatedButton(
               onPressed: () => setLocal(() {
                 level = '';
                 school = {};
                 source = '';
                 ritual = false;
               }),
-              child: const Text('Clear'),
-            ),
-            TextButton(
-              style: TextButton.styleFrom(
-                textStyle: Theme.of(context).textTheme.labelMedium,
+              child: Text(
+                'Clear',
+                style: Theme.of(context).textTheme.bodyLarge,
               ),
+            ),
+            ElevatedButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              style: TextButton.styleFrom(
-                textStyle: Theme.of(context).textTheme.labelMedium,
+              child: Text(
+                'Cancel',
+                style: Theme.of(context).textTheme.bodyLarge,
               ),
+            ),
+            ElevatedButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Apply'),
+              child: Text(
+                'Apply',
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
             ),
           ],
         ),
@@ -586,7 +594,10 @@ class _BrowseSpellsWidgetState extends State<BrowseSpellsWidget> {
               ? NotesDrawer(
                   key: ValueKey('${selectedSpell.id}:${selectedSpell.notes}'),
                   initialValue: selectedSpell.notes ?? '',
-                  maxWidth: min(constraints.maxWidth - 50, 500),
+                  maxWidth: ResponsiveLayout.drawerWidth(
+                    constraints.maxWidth,
+                    desktopWidth: min(constraints.maxWidth - 50, 500),
+                  ),
                   onSaved: (value) => _saveNotes(selectedSpell, value),
                 )
               : NotesPageViewDrawer(
@@ -606,7 +617,10 @@ class _BrowseSpellsWidgetState extends State<BrowseSpellsWidget> {
                     ),
                   ),
                   initialValue: selectedSpell.notes ?? '',
-                  maxWidth: min(constraints.maxWidth - 50, 500),
+                  maxWidth: ResponsiveLayout.drawerWidth(
+                    constraints.maxWidth,
+                    desktopWidth: min(constraints.maxWidth - 50, 500),
+                  ),
                   onSaved: (value) => _saveNotes(selectedSpell, value),
                 ),
           body: Padding(

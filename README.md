@@ -4,10 +4,12 @@
 <img src="assets/images/GMDex.png" alt="GMDex logo" width="200">
 </p>
 
-GMDex is a tool to help GM's of Dungeons and Dragons 5th Edition manage their tables. It features a bestiary database preloaded with the SRD creatures and spells, a custom creature creator, a player creator and database, an encounter builder, a combat tracker, and a json importer so you can bring your own monster library. It is built primarily for Windows, but does feature a mobile version, Linux version, and a Mac version (untested as I do not have a MacOS Device). It is completely offline and stores the database locally so you always have access to your data. <br><br>
+GMDex is a tool to help GM's of Dungeons and Dragons 5th Edition manage their tables. It features a bestiary database preloaded with the SRD creatures and spells, a custom creature creator, a player creator and database, an encounter builder, a combat tracker, and a json importer so you can bring your own monster library. It is built primarily for Windows, but does feature a mobile version, Linux version, and a Mac version (untested as I do not have a MacOS Device). Its features work offline and the database is stored locally. Optional update checks contact GitHub. <br><br>
 
 ## Features
 
+- Session mode
+  - Choose the players whose details stay visible during a session; change the selection at any time.
 - Combat
   - Condition tracking - all combatants include a Conditions expansion to track all official statuses
   - Active turn highlighter option
@@ -16,15 +18,17 @@ GMDex is a tool to help GM's of Dungeons and Dragons 5th Edition manage their ta
   - Track encounter specific notes
   - The encounter place, including current hitpoints, intiative place, and conditions will be saved on Save & Exit in case a session ends mid combat
   - Live edits - edit your encounter in the middle of running it to add/remove combatants
+  - View completed encounters in the combat tracker without editing them, including their notes, combatant details, and difficulty calculation
 
 - Encounter building
-  - The database includes all SRD creatures, and you can add your own. All creatures can be added to an encounter
+  - The database includes all SRD creatures, and you can add your own
   - Filter creatures by one or more types
   - Add conditions in the encounter builder
   - Set intiative ahead of time
   - Up the quantity on a creature for multiple of the same creature to move on the same initiative or add multiple of the same creature for different initiative per creature
   - XP calculator included to help guide appropriate encounter building based on the players and creatures added to the combat
     - Both standard 2014 5th edition rules and the Flee, Mortals! (by MCDM) rules are included. This setting can be changed in the settings page
+    - Creatures marked as allies are excluded from both difficulty calculations.
   - Add any notes you have for the encounter directly to it
 - Bestiary
   - All SRD creatures are included, and you can import your own using the specified json format
@@ -55,6 +59,8 @@ GMDex is a tool to help GM's of Dungeons and Dragons 5th Edition manage their ta
 
 Download from the [releases](https://github.com/rihi52/GMDex/releases) section and follow the directions for your device below.
 
+GMDex checks GitHub for stable releases at startup by default. Each new release is announced once in the app. In Settings under **Updates**, you can disable automatic checks or select **Check for updates** at any time. Checking requires an internet connection, but all existing features remain available offline. The notification can open the release page in your browser; GMDex never downloads or installs updates itself.
+
 ### Android
 
  1. Download GMDex_vX_X_X.apk
@@ -83,6 +89,36 @@ My testing has been on Ubuntu 24.04.5 LTS
 ### Mac
 
 Instructions to come pending me gaining access to a Mac device
+
+### Build from source
+
+Install the [Flutter SDK](https://docs.flutter.dev/get-started/install) (Flutter 3.38.2 or newer) and the native tools required for your target platform. Check your setup with `flutter doctor`.
+
+```sh
+git clone https://github.com/rihi52/GMDex.git
+cd GMDex
+flutter pub get
+dart run build_runner build --delete-conflicting-outputs
+```
+
+Build a release version for your platform:
+
+```sh
+flutter build apk --release       # Android
+flutter build windows --release   # Windows
+flutter build linux --release     # Linux
+flutter build macos --release     # macOS
+```
+
+The build output is placed in the `build/` directory. Each target requires its platform's development tools; for example, Windows builds require Visual Studio with the Desktop development with C++ workload.
+
+## Statblock printing
+
+Statblocks can be printed on Android, Windows, Linux, and macOS. Windows uses the app's printer and paper selection dialog; the other platforms use their native print dialog.
+
+In Settings under **Print Options**, choose a default style and width. **Compact** fits three columns within the page margins and reduces font sizes by two points, while **Full** uses the normal printable layout. A single Compact statblock is left-aligned. Previously saved Half settings fall back to Full.
+
+In the bestiary, enable **Select** to choose multiple creatures. Review the selection beside the list (or using the review button on smaller screens), then use **Print** to print them together. Compact batches are sorted shortest to longest, and arranged in groups of up to three columns; long statblocks continue in the same column on subsequent pages, and the next group starts on a fresh page. Full statblocks each start on a new page. Selections remain when searching or filtering and are cleared when select mode is turned off.
 
 ## Database backups
 
@@ -128,7 +164,13 @@ Each table value is an array of database rows. The example lists every table; th
 
 ![image](assets/homepage.png)
 
+![image](assets/sessionmode.png)
+
 ![image](assets/creaturelookup.png)
+
+![image](assets/print.png)
+
+![image](assets/multiprint.png)
 
 ![image](assets/creaturecreate.png)
 
@@ -139,6 +181,10 @@ Each table value is an array of database rows. The example lists every table; th
 ![image](assets/encounterdatabase.png)
 
 ![image](assets/encounterrunner.png)
+
+![image](assets/encountercomplete.png)
+
+![image](assets/encounterviewer.png)
 
 ![image](assets/playerinitiative.png)
 
@@ -169,9 +215,17 @@ Each table value is an array of database rows. The example lists every table; th
     <td><img src="assets/mobilespell.png" width="160" alt="Mobile combat runner"></td>
     <td><img src="assets/mobilespelldb.png" width="160" alt="Mobile settings"></td>
   </tr>
+  <tr>
+    <td><img src="assets/printdialog.png" width="160" alt="Mobile encounter builder"></td>
+    <td><img src="assets/mobilesessionpick.png" width="160" alt="Mobile encounter database"></td>
+    <td><img src="assets/mobilesession.png" width="160" alt="Mobile combat runner"></td>
+    <td><img src="assets/mobilemultiprint.png" width="160" alt="Mobile settings"></td>
+  </tr>
 </table>
 
 ## Json Structure
+
+The JSON formats supported by this importer are based on the 5etools bestiary and spell data files. You can import compatible data files from 5etools. However, you are responsible for ensuring that any data you download or import is content you are legally entitled to use, in accordance with applicable local laws.
 
 ### Bestiary
 
