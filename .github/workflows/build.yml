@@ -72,6 +72,34 @@ jobs:
           #name: windows-portable
          # path: build/windows/x64/runner/Release/
 
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      # Skip this step if you commit the generated *.g.dart files
+      - run: dart run build_runner build --delete-conflicting-outputs
+
+      # No signing certificate or provisioning profile is required for this unsigned app build.
+      - run: flutter build ios --release --no-codesign
+
+      - name: Package iOS app
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent \
+            build/ios/iphoneos/Runner.app ios-unsigned.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-unsigned
+          path: ios-unsigned.zip
+
   build-macos:
     name: build-macos (${{ matrix.arch }})
     strategy:
